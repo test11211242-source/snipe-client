@@ -409,7 +409,7 @@ describe('automatic setup session lifecycle', () => {
     expect(test.capture.analyze).not.toHaveBeenCalled()
   })
 
-  it('fails manual transition when the frozen frame has no game', async () => {
+  it('allows manual selection when the frozen frame has no game', async () => {
     const test = harness()
     test.live.freeze.mockResolvedValueOnce({
       ...frame,
@@ -421,8 +421,9 @@ describe('automatic setup session lifecycle', () => {
       started.generation,
     )
     expect(manual).toMatchObject({
-      state: 'FAILED',
-      error: { code: 'SETUP_GAME_NOT_FOUND' },
+      state: 'SELECTING',
+      game: null,
+      error: null,
     })
     expect(test.repository.save).not.toHaveBeenCalled()
     expect(test.live.stop).toHaveBeenCalledOnce()

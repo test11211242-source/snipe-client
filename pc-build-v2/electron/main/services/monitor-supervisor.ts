@@ -638,6 +638,21 @@ export class MonitorSupervisor {
                 layoutSource: layout.layoutSource,
                 calibratedAt: layout.calibratedAt,
                 gameAspect: layout.gameAspect,
+                ...(layout.layoutSource === 'setup' &&
+                layout.provenance.viewport.origin === 'manual'
+                  ? {
+                      manualViewport: {
+                        x: layout.referenceGameRect.x / layout.referenceFrameSize.width,
+                        y: layout.referenceGameRect.y / layout.referenceFrameSize.height,
+                        width:
+                          layout.referenceGameRect.width /
+                          layout.referenceFrameSize.width,
+                        height:
+                          layout.referenceGameRect.height /
+                          layout.referenceFrameSize.height,
+                      },
+                    }
+                  : {}),
                 windowChrome: layout.windowChrome,
                 regions: {
                   trigger: layout.triggerRegion,
@@ -659,7 +674,11 @@ export class MonitorSupervisor {
                 },
               })),
               learning: {
-                enabled: true,
+                enabled: !calibration.layouts.some(
+                  (layout) =>
+                    layout.layoutSource === 'setup' &&
+                    layout.provenance.viewport.origin === 'manual',
+                ),
                 maxLayouts: 4,
               },
             }

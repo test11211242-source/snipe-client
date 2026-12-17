@@ -152,7 +152,13 @@ def _primary(value):
     ids = set()
     aspects = []
     for layout in layouts:
-        _exact(layout, {"layoutId", "layoutSource", "calibratedAt", "gameAspect", "windowChrome", "regions", "trigger", "badge", "zonesOrigin"}, "layout")
+        optional = set()
+        if isinstance(layout, dict) and "manualViewport" in layout:
+            if layout.get("layoutSource") != "setup":
+                raise MonitorProtocolError("manual viewport requires a setup layout")
+            layout["manualViewport"] = validate_ratio(layout["manualViewport"], "manualViewport")
+            optional.add("manualViewport")
+        _exact(layout, optional | {"layoutId", "layoutSource", "calibratedAt", "gameAspect", "windowChrome", "regions", "trigger", "badge", "zonesOrigin"}, "layout")
         _uuid(layout["layoutId"], "layout id")
         if layout["layoutId"] in ids:
             raise MonitorProtocolError("layout ids are not unique")

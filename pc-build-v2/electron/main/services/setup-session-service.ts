@@ -1,3 +1,4 @@
+import { GameAspectSchema } from '../../../shared/contracts/game-aspect'
 import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
@@ -381,22 +382,18 @@ export class SetupSessionService {
       if (frame == null) {
         throw new ApplicationError('SETUP_SOURCE_LOST', 'Окно игры закрыто или свёрнуто')
       }
-      if (!frame.game?.rect) {
-        throw new ApplicationError(
-          'SETUP_GAME_NOT_FOUND',
-          'Не вижу игру в окне — сделайте кадр ещё раз',
-        )
-      }
       session.frame = frame
       session.view = SetupSessionViewSchema.parse({
         ...session.view,
         state: 'SELECTING',
         frameSize: frame.size,
-        game: {
-          viewport: this.gameViewport(frame),
-          aspect: frame.game.aspect,
-          source: retained ? 'auto' : 'freeze',
-        },
+        game: !frame.game?.rect
+          ? null
+          : {
+              viewport: this.gameViewport(frame),
+              aspect: frame.game.aspect,
+              source: retained ? 'auto' : 'freeze',
+            },
         regionOrigins: session.view.regionOrigins ?? {
           trigger: 'manual',
           nickname: 'manual',
@@ -848,27 +845,18 @@ export class SetupSessionService {
         preparedFrame ?? (await this.capture.capture(selector, controller.signal))
       if (this.#session !== session || controller.signal.aborted) return session.view
       const game = session.frame.game
-      if (!game?.rect) {
-        throw new ApplicationError(
-          'SETUP_GAME_NOT_FOUND',
-          'Не вижу игру в окне — сделайте кадр ещё раз',
-        )
-      }
       session.view = SetupSessionViewSchema.parse({
         ...session.view,
         state: 'SELECTING',
         generation: session.view.generation + 1,
         frameSize: session.frame.size,
-        game: {
-          viewport: {
-            x: game.rect.x / session.frame.size.width,
-            y: game.rect.y / session.frame.size.height,
-            width: game.rect.width / session.frame.size.width,
-            height: game.rect.height / session.frame.size.height,
-          },
-          aspect: game.aspect,
-          source: 'freeze',
-        },
+        game: !game?.rect
+          ? null
+          : {
+              viewport: this.gameViewport(session.frame),
+              aspect: game.aspect,
+              source: 'freeze',
+            },
         regionOrigins: {
           trigger: 'manual',
           nickname: 'manual',
@@ -918,7 +906,7 @@ export class SetupSessionService {
   setRegion(
     sessionId: string,
     generation: number,
-    region: RegionKind,
+    region: RegionKind | 'game',
     rect: NormalizedRect,
   ): SetupSessionView {
     const session = this.assertCommand(sessionId, generation)
@@ -926,6 +914,57 @@ export class SetupSessionService {
       throw new ApplicationError('SETUP_STATE_INVALID', 'Regions cannot be changed now')
     }
     const validated = NormalizedRectSchema.parse(rect)
+    if (region === 'game') {
+      if (!session.frame)
+        throw new ApplicationError(
+          'SETUP_FRAME_UNAVAILABLE',
+          'Setup frame is unavailable',
+        )
+      const pixels = normalizedToPixelRect(validated, session.frame.size)
+      const aspect = pixels.width / pixels.height
+      if (
+        pixels.width < 50 ||
+        pixels.height < 50 ||
+        !GameAspectSchema.safeParse(aspect).success
+      ) {
+        throw new ApplicationError(
+          'SETUP_REGION_INVALID',
+          'Выделите вертикальную область игры целиком, без панелей и полей',
+        )
+      }
+      const chrome = {
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        topEdges: null,
+        bottomEdges: null,
+        leftEdges: null,
+        rightEdges: null,
+      }
+      session.frame = {
+        ...session.frame,
+        game: { rect: pixels, aspect, chrome, frames: 1 },
+      }
+      session.legacyTriggerProfile = null
+      session.vsOrientation = null
+      session.view = SetupSessionViewSchema.parse({
+        ...session.view,
+        generation: generation + 1,
+        game: { viewport: this.gameViewport(session.frame), aspect, source: 'manual' },
+        regions: { trigger: null, nickname: null, topLeftEvidence: null },
+        regionOrigins: {
+          trigger: 'manual',
+          nickname: 'manual',
+          topLeftEvidence: 'manual',
+        },
+        triggerProfile: null,
+        triggerKind: null,
+        triggerOutline: null,
+        error: null,
+      })
+      return session.view
+    }
     const game = session.frame?.game
     if (session.frame === null || !game?.rect) {
       throw new ApplicationError(
@@ -1269,11 +1308,14 @@ export class SetupSessionService {
                       ? 'm9-geom-1'
                       : null,
                 },
-                viewport: {
-                  origin: 'auto',
-                  confidence: session.autoConfidence ?? null,
-                  analyzerVersion: 'm9-geom-1',
-                },
+                viewport:
+                  session.view.game?.source === 'manual'
+                    ? { origin: 'manual', confidence: null, analyzerVersion: null }
+                    : {
+                        origin: 'auto',
+                        confidence: session.autoConfidence ?? null,
+                        analyzerVersion: 'm9-geom-1',
+                      },
               },
               calibratedAt: timestamp,
             },

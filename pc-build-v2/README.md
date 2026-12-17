@@ -205,8 +205,10 @@ Prepared capture waits up to 2.5 seconds for eight real history samples spaced a
 Publication or source closure wakes the wait. A static or rarely redrawing WGC window
 can still time out with `insufficient_frames`; frames are never duplicated to invent
 geometry. Freeze returns the detected game rectangle and color-independent window-chrome
-templates. Missing or unreliable geometry ends setup with
-`SETUP_GAME_NOT_FOUND` and requires a new frame; it never creates a full-frame fallback.
+templates. If geometry is missing, manual setup displays the frozen frame for game
+selection. Users can also override detected bounds. Confirming a viewport clears old
+regions and trigger analysis. Monitoring projects the manual rectangle proportionally
+onto the source window. Moving the preview within the window requires recalibration.
 Session regions remain frame-normalized for the editor; pointer drawing, moving, corner
 resizing and keyboard editing stay inside the game outline. Main still rejects regions
 outside the game with `SETUP_REGION_INVALID`, shown as «Отметьте область внутри игры»,

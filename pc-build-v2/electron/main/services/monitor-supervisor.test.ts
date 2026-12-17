@@ -164,7 +164,10 @@ function harness(
 }
 
 afterEach(() => vi.useRealTimers())
-function gameConfiguration(structural = false): CaptureConfiguration {
+function gameConfiguration(
+  structural = false,
+  manualViewport = false,
+): CaptureConfiguration {
   const origin = { origin: 'manual' as const, confidence: null, analyzerVersion: null }
   const layout: GameLayout = {
     layoutId: '00000000-0000-4000-8000-000000000010',
@@ -206,7 +209,7 @@ function gameConfiguration(structural = false): CaptureConfiguration {
       trigger: origin,
       nickname: { ...origin, origin: 'auto' },
       topLeftEvidence: origin,
-      viewport: origin,
+      viewport: manualViewport ? origin : { ...origin, origin: 'auto' },
     },
     calibratedAt: '2026-10-13T00:00:00.000Z',
   }
@@ -273,20 +276,21 @@ describe('MonitorSupervisor game-relative runtime', () => {
   it.each([false, true])(
     'builds a strict v4 payload (structural=%s)',
     async (structural) => {
-      const test = gameHarness(structural)
+      const test = gameHarness(structural, gameConfiguration(structural, true))
       await test.supervisor.start()
       const payload = test.process.start.mock.calls[0]?.[0]
       expect(MonitorStartPayloadSchema.parse(payload)).toEqual(payload)
       expect(payload?.primary).toMatchObject({
         kind: 'game_relative',
         profileCalibrationId: test.game.calibration.calibrationId,
-        learning: { enabled: true, maxLayouts: 4 },
+        learning: { enabled: false, maxLayouts: 4 },
         layouts: [
           {
             layoutId: '00000000-0000-4000-8000-000000000010',
             layoutSource: 'setup',
             calibratedAt: '2026-10-13T00:00:00.000Z',
             gameAspect: 9 / 16,
+            manualViewport: { x: 0.125, y: 0.02, width: 0.675, height: 0.96 },
             windowChrome: {
               top: 0,
               bottom: 0,

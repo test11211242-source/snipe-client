@@ -34,6 +34,19 @@ def game_payload(layouts=None, *, learning=True):
     return result
 
 
+def test_manual_viewport_ignores_studio_panels_and_scales():
+    layout = game_layout()
+    layout["manualViewport"] = {"x": .25, "y": .1, "width": .3, "height": .8}
+    geometry = GameGeometry([layout])
+    for scale in (1, 2):
+        frame = np.full((800 * scale, 1200 * scale, 3), 34, dtype=np.uint8)
+        for tick in range(25):
+            frame[:, :200] = tick * 8
+            geometry.process(frame, tick)
+            assert geometry.state == "armed"
+            assert geometry.rect == tuple(v * scale for v in (300, 80, 360, 640))
+
+
 def test_locating_provisional_armed_union_and_resize():
     geometry = GameGeometry([game_layout()])
     assert geometry.state == "locating"

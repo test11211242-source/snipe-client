@@ -117,6 +117,7 @@ def crosses_letterbox(frame: np.ndarray, raw, side: str, size: int) -> bool:
 class GameGeometry:
     def __init__(self, layouts: list[dict[str, Any]]):
         self.layouts = layouts
+        self.manual = next((layout for layout in layouts if "manualViewport" in layout), None)
         self.shape = None
         self.rect = None
         self.raw_rect = None
@@ -313,8 +314,19 @@ class GameGeometry:
             self._missing_checks = 0
             self._history, self._band, self._band_trimmed = [], None, False
             self.state = "locating"
-        self._remember(frame, now)
-        if self.frames < DETECT_FRAMES or self.tick % RECHECK_EVERY == 0:
+        if self.manual is not None:
+            viewport = self.manual["manualViewport"]
+            height, width = shape
+            x, y = round(viewport["x"] * width), round(viewport["y"] * height)
+            w = round((viewport["x"] + viewport["width"]) * width) - x
+            h = round((viewport["y"] + viewport["height"]) * height) - y
+            self.rect = self.raw_rect = (x, y, w, h) if min(w, h) >= 50 else None
+            self.chrome = self.manual["windowChrome"]
+            self.frames = DETECT_FRAMES if self.rect else 0
+            self.reason = "ok" if self.rect else "too_small"
+        else:
+            self._remember(frame, now)
+        if self.manual is None and (self.frames < DETECT_FRAMES or self.tick % RECHECK_EVERY == 0):
             result = self._detect(frame)
             if result.rect is None:
                 self._aspect_change_checks = 0

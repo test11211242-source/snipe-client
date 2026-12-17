@@ -22,6 +22,7 @@ import type {
   DetectionPreviewPayload,
   PreviewPayload,
   RebindCaptureProfilePayload,
+  EditRegionPayload,
   SetRegionPayload,
   SetupCommand,
   StartSetupPayload,
@@ -130,7 +131,7 @@ export interface CrToolsSetupApi {
   getDetectionPreview: (
     payload: DetectionPreviewPayload,
   ) => Promise<DetectionPreview | null>
-  setRegion: (payload: SetRegionPayload) => Promise<SetupSessionView>
+  setRegion: (payload: EditRegionPayload) => Promise<SetupSessionView>
   finish: (payload: SetRegionPayload) => Promise<SetupSessionView>
   analyzeTrigger: (payload: SetupCommand) => Promise<SetupSessionView>
   review: (payload: SetupCommand) => Promise<SetupSessionView>

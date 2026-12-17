@@ -140,6 +140,19 @@ def test_game_aspect_bounds_preserve_detector_algorithm_constants():
     assert ASPECT_MAX == DETECTOR_ASPECT_MAX == 3 / 4 * 1.03
 
 
+def test_manual_viewport_requires_bounded_coordinates():
+    from test_game_geometry import game_payload
+
+    value = game_payload()
+    viewport = {"x": .25, "y": .1, "width": .3, "height": .8}
+    value["primary"]["layouts"][0]["manualViewport"] = viewport
+    command = {"protocolVersion": 4, "sessionId": str(uuid.uuid4()), "sequence": 0, "type": "start", "payload": value}
+    assert read_command(line(command))["payload"]["primary"]["layouts"][0]["manualViewport"] == viewport
+    viewport["width"] = .9
+    with pytest.raises(MonitorProtocolError, match="manualViewport"):
+        read_command(line(command))
+
+
 @pytest.mark.parametrize("aspect", [ASPECT_MIN, ASPECT_MAX, (ASPECT_MIN + 0.397) / 2])
 def test_game_aspect_exact_detector_bounds_roundtrip(aspect):
     from test_game_geometry import game_payload
