@@ -172,64 +172,49 @@ async function readyForCommit(
 
 describe('SetupSessionService', () => {
   it.each(['too_small', 'aspect_out_of_range', 'unstable', 'insufficient_frames'])(
-    'refuses a frozen frame without game geometry (%s), and permits a fresh frame',
+    'requires a manual viewport before editing when detection fails (%s)',
     async (reason) => {
       const test = harness()
-      const failed = await test.service.start(selector, preference, {
+      const start = await test.service.start(selector, preference, {
         ...frame,
         game: { rect: null, reason: reason as 'too_small' },
       })
-      expect(failed).toMatchObject({
-        state: 'FAILED',
-        game: null,
-        error: {
-          code: 'SETUP_GAME_NOT_FOUND',
-          message: 'Не вижу игру в окне — сделайте кадр ещё раз',
-        },
-      })
+      expect(start).toMatchObject({ state: 'SELECTING', game: null, error: null })
+      const box = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 }
       expect(() =>
-        test.service.setRegion(failed.sessionId, failed.generation, 'trigger', {
-          x: 0.1,
-          y: 0.1,
-          width: 0.2,
-          height: 0.2,
+        test.service.setRegion(start.sessionId, start.generation, 'trigger', box),
+      ).toThrow(expect.objectContaining({ code: 'SETUP_GAME_NOT_FOUND' }))
+      expect(() =>
+        test.service.setRegion(start.sessionId, start.generation, 'game', {
+          ...box,
+          height: 0.1,
         }),
-      ).toThrow(expect.objectContaining({ code: 'SETUP_STATE_FINAL' }))
-      await expect(
-        test.service.commit(failed.sessionId, failed.generation),
-      ).rejects.toMatchObject({
-        code: 'SETUP_STATE_FINAL',
-      })
-      expect(test.repository.save).not.toHaveBeenCalled()
-      const fresh = await test.service.start(selector, preference, frame)
-      expect(fresh).toMatchObject({
-        state: 'SELECTING',
-        game: {
-          viewport: { x: 0, y: 0, width: 1, height: 1 },
-          aspect: 0.5,
-          source: 'freeze',
+      ).toThrow(expect.objectContaining({ code: 'SETUP_REGION_INVALID' }))
+      let view = test.service.setRegion(start.sessionId, start.generation, 'game', box)
+      expect(view.game).toMatchObject({ source: 'manual', viewport: box })
+      for (const region of ['trigger', 'nickname', 'topLeftEvidence'] as const) {
+        view = test.service.setRegion(view.sessionId, view.generation, region, {
+          ...box,
+          width: 0.5,
+          height: 0.5,
+        })
+      }
+      view = await test.service.analyzeTrigger(view.sessionId, view.generation)
+      view = test.service.review(view.sessionId, view.generation)
+      await test.service.commit(view.sessionId, view.generation)
+      expect(test.repository.save.mock.calls[0]?.[0]).toMatchObject({
+        calibration: {
+          layouts: [
+            {
+              referenceGameRect: { x: 100, y: 200, width: 800, height: 1600 },
+              triggerRegion: { x: 0, y: 0, width: 0.625, height: 0.625 },
+              provenance: { viewport: { origin: 'manual' } },
+            },
+          ],
         },
-        regionOrigins: {
-          trigger: 'manual',
-          nickname: 'manual',
-          topLeftEvidence: 'manual',
-        },
-        triggerKind: null,
       })
     },
   )
-
-  it('never creates a new full-frame profile through a capture without frozen geometry', async () => {
-    const test = harness()
-    test.capture.capture.mockResolvedValue({ size: frame.size, png: frame.png })
-    const failed = await test.service.start(selector, preference)
-    expect(failed).toMatchObject({
-      state: 'FAILED',
-      error: { code: 'SETUP_GAME_NOT_FOUND' },
-    })
-    expect(test.repository.save).not.toHaveBeenCalled()
-    expect(test.capture.analyze).not.toHaveBeenCalled()
-  })
 
   it('converts manual frame zones to game fractions and projects the setup layout back to the server', async () => {
     const test = harness()

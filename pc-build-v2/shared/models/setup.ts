@@ -75,7 +75,7 @@ export const SetupSessionViewSchema = z
       .object({
         viewport: NormalizedRectSchema,
         aspect: GameAspectSchema,
-        source: z.enum(['auto', 'freeze']),
+        source: z.enum(['auto', 'freeze', 'manual']),
       })
       .strict()
       .nullable(),

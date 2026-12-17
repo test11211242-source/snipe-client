@@ -53,7 +53,11 @@ export function sessionView(overrides: Partial<SetupSessionView> = {}): SetupSes
     profileName: 'Ноутбук',
     frameSize: FRAME,
     detection: null,
-    game: null,
+    game: {
+      viewport: { x: 0, y: 0, width: 1, height: 1 },
+      aspect: GAME_ASPECT,
+      source: 'freeze',
+    },
     triggerKind: null,
     triggerOutline: null,
     regionOrigins: null,
@@ -260,12 +264,20 @@ export function createSetupFake(options: SetupFakeOptions = {}): SetupFake {
       (payload: {
         sessionId: string
         generation: number
-        region: keyof SetupSessionView['regions']
+        region: keyof SetupSessionView['regions'] | 'game'
         rect: NormalizedRect
       }) => {
         const current = fence(payload)
         if (current.state !== 'SELECTING')
           return Promise.reject(new Error('Regions cannot be changed now'))
+        if (payload.region === 'game')
+          return Promise.resolve(
+            next({
+              game: { viewport: payload.rect, aspect: GAME_ASPECT, source: 'manual' },
+              regions: { trigger: null, nickname: null, topLeftEvidence: null },
+              triggerProfile: null,
+            }),
+          )
         const resets = payload.region === 'trigger'
         return Promise.resolve(
           next({

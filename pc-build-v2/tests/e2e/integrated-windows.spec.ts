@@ -125,9 +125,12 @@ test('built app isolates auth, chrome, tray, overlay sizing and restart bounds',
     await auth.getByLabel('Пароль', { exact: true }).fill('synthetic-only-password')
     await auth.getByRole('button', { name: 'Войти', exact: true }).click()
     const main = await mainPage(application)
+    const area = await application.evaluate(
+      ({ screen }) => screen.getPrimaryDisplay().workArea,
+    )
     expect(await nativeBounds(application, '/index.html')).toMatchObject({
-      width: 1100,
-      height: 700,
+      width: Math.min(1100, area.width),
+      height: Math.min(700, area.height),
     })
     expect(
       await application.evaluate(({ BrowserWindow }) => {

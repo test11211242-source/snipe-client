@@ -4,6 +4,7 @@ import {
   DetectionPreviewPayloadSchema,
   DetectionPreviewResultSchema,
   SETUP_IPC_CHANNELS,
+  EditRegionPayloadSchema,
   SetRegionPayloadSchema,
   SetupCommandSchema,
   SetupFrameResultSchema,
@@ -36,7 +37,7 @@ export const setupApi: CrToolsSetupApi = Object.freeze<CrToolsSetupApi>({
     SetupSessionResultSchema.parse(
       await ipcRenderer.invoke(
         SETUP_IPC_CHANNELS.setRegion,
-        SetRegionPayloadSchema.parse(raw),
+        EditRegionPayloadSchema.parse(raw),
       ),
     ),
   finish: async (raw) =>

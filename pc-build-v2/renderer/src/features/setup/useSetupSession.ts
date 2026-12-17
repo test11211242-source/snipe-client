@@ -46,7 +46,7 @@ export interface SetupSession {
   refresh: () => Promise<void>
   retryFrame: () => Promise<void>
   setRegion: (
-    region: RegionKind,
+    region: RegionKind | 'game',
     rect: NormalizedRect,
   ) => Promise<SetupSessionView | null>
   analyze: () => Promise<SetupSessionView | null>
@@ -224,7 +224,7 @@ export function useSetupSession(): SetupSession {
   )
 
   const setRegion = useCallback(
-    (region: RegionKind, rect: NormalizedRect) =>
+    (region: RegionKind | 'game', rect: NormalizedRect) =>
       run(
         (request) => window.crTools.setup.setRegion({ ...request, region, rect }),
         'Не удалось сохранить область. Проверьте её и повторите.',

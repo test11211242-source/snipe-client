@@ -20,6 +20,7 @@ import {
   RebindCaptureProfilePayloadSchema,
   RetryDetectionResponseSchema,
   SETUP_IPC_CHANNELS,
+  EditRegionPayloadSchema,
   SetRegionPayloadSchema,
   SetupCommandSchema,
   SetupFrameResultSchema,
@@ -256,7 +257,7 @@ export function registerCaptureIpc(dependencies: CaptureIpcDependencies): () => 
   })
   ipcMain.handle(SETUP_IPC_CHANNELS.setRegion, (event, rawPayload) => {
     verify(event, dependencies.windows, 'main')
-    const payload = SetRegionPayloadSchema.parse(rawPayload)
+    const payload = EditRegionPayloadSchema.parse(rawPayload)
     return SetupSessionResultSchema.parse(
       dependencies.setup.setRegion(
         payload.sessionId,

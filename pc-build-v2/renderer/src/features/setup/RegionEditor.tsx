@@ -38,6 +38,8 @@ export function RegionEditor({
       defs.find((def) => view.regions[def.id] === null)?.id ?? defs[0]?.id ?? 'trigger',
   )
   const [draft, setDraft] = useState<NormalizedRect | null>(() => view.regions[active])
+  const [choosingGame, setChoosingGame] = useState(view.game === null)
+  const [gameDraft, setGameDraft] = useState<NormalizedRect | null>(null)
   const { busy } = session
   const editable = view.state === 'SELECTING' && !busy && frameUrl !== null
   const activeDef = defs.find((def) => def.id === active) ?? defs[0]
@@ -47,6 +49,14 @@ export function RegionEditor({
     def.id === active ? draft !== null : view.regions[def.id] !== null,
   )
   const frameSize = view.frameSize
+
+  const applyGame = async (): Promise<void> => {
+    if (!editable || !gameDraft) return
+    if (!(await session.setRegion('game', gameDraft))) return
+    setActive('trigger')
+    setDraft(null)
+    setChoosingGame(false)
+  }
 
   const persistActive = async (): Promise<boolean> => {
     if (draft === null || sameRect(draft, session.latest()?.regions[active] ?? null))
@@ -97,15 +107,19 @@ export function RegionEditor({
           </div>
           {frameUrl !== null && frameSize !== null ? (
             <FrameStage
-              activeName={activeDef?.label}
+              activeName={choosingGame ? 'Игра' : activeDef?.label}
               badge={busy ? 'Сохраняем область…' : 'Кадр заморожен'}
-              boxes={boxes}
-              draft={draft}
+              boxes={
+                choosingGame
+                  ? [{ id: 'game', label: 'Игра', rect: null, active: true }]
+                  : boxes
+              }
+              draft={choosingGame ? gameDraft : draft}
               editable={editable}
               frameSize={frameSize}
               frameUrl={frameUrl}
-              gameViewport={view.game?.viewport ?? null}
-              onDraft={setDraft}
+              gameViewport={choosingGame ? null : (view.game?.viewport ?? null)}
+              onDraft={choosingGame ? setGameDraft : setDraft}
             />
           ) : (
             <div className={styles['stage']}>
@@ -125,50 +139,83 @@ export function RegionEditor({
           )}
         </div>
         <section aria-label="Ручная разметка" className={styles['panel']}>
-          <h1 className={styles['h2']}>Отметьте области вручную</h1>
-          <p className={styles['p']}>
-            Автоматического поиска нет: области отмечаете вы на замороженном кадре. Если
-            на кадре не тот экран, отмените настройку и повторите.
-          </p>
-          <ol aria-label="Области" className={styles['regionTabs']}>
-            {defs.map((def, position) => {
-              const rect = def.id === active ? draft : view.regions[def.id]
-              const done = view.regions[def.id] !== null
-              return (
-                <li key={def.id}>
-                  <button
-                    aria-current={def.id === active ? 'step' : undefined}
-                    className={cx(
-                      styles['regionTab'],
-                      def.id === active && styles['regionTabOn'],
-                    )}
-                    disabled={busy || !editable}
-                    onClick={() => void select(def.id)}
-                    type="button"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cx(styles['regionMark'], done && styles['regionDone'])}
-                    >
-                      {done ? <Icon name="check" size={12} /> : position + 1}
-                    </span>
-                    <span className={styles['regionName']}>
-                      {def.label}
-                      <span className="sr-only">
-                        {done ? '. Область сохранена.' : '. Область не задана.'}
-                      </span>
-                    </span>
-                    {rect !== null && frameSize !== null ? (
-                      <span className={styles['regionMono']}>
-                        {readout(rect, frameSize)}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-          {activeDef === undefined ? null : (
+          {choosingGame ? (
+            <>
+              <h1 className={styles['h2']}>Выделите область игры</h1>
+              <p className={styles['p']}>
+                Обведите мышью весь вертикальный экран игры без панелей студии и чёрных
+                полей. Затем отметьте триггер и остальные области внутри рамки.
+              </p>
+              <p className={styles['p']}>
+                Рамка привязана к окну. Если переместите превью внутри окна, выделите игру
+                заново.
+              </p>
+              {gameDraft && frameSize && (
+                <p className={styles['p']}>{readout(gameDraft, frameSize)}</p>
+              )}
+              {(draft !== null || Object.values(view.regions).some(Boolean)) && (
+                <p className={styles['p']}>
+                  После подтверждения прежняя разметка сбросится.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <h1 className={styles['h2']}>Отметьте области вручную</h1>
+              <Button
+                variant="ghost"
+                disabled={!editable}
+                onClick={() => {
+                  setGameDraft(null)
+                  setChoosingGame(true)
+                }}
+              >
+                Выделить область игры
+              </Button>
+              <ol aria-label="Области" className={styles['regionTabs']}>
+                {defs.map((def, position) => {
+                  const rect = def.id === active ? draft : view.regions[def.id]
+                  const done = view.regions[def.id] !== null
+                  return (
+                    <li key={def.id}>
+                      <button
+                        aria-current={def.id === active ? 'step' : undefined}
+                        className={cx(
+                          styles['regionTab'],
+                          def.id === active && styles['regionTabOn'],
+                        )}
+                        disabled={busy || !editable}
+                        onClick={() => void select(def.id)}
+                        type="button"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cx(
+                            styles['regionMark'],
+                            done && styles['regionDone'],
+                          )}
+                        >
+                          {done ? <Icon name="check" size={12} /> : position + 1}
+                        </span>
+                        <span className={styles['regionName']}>
+                          {def.label}
+                          <span className="sr-only">
+                            {done ? '. Область сохранена.' : '. Область не задана.'}
+                          </span>
+                        </span>
+                        {rect !== null && frameSize !== null ? (
+                          <span className={styles['regionMono']}>
+                            {readout(rect, frameSize)}
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+            </>
+          )}
+          {choosingGame || activeDef === undefined ? null : (
             <p className={styles['p']} id="region-help">
               <b>{activeDef.label}.</b> {activeDef.help}
             </p>
@@ -193,26 +240,53 @@ export function RegionEditor({
         </section>
       </div>
       <div className={styles['foot']}>
-        <Button
-          disabled={!dirty || busy || !editable}
-          onClick={() => setDraft(saved)}
-          variant="ghost"
-        >
-          <Icon name="refresh" size={14} />
-          Вернуть сохранённую
-        </Button>
-        <div className={styles['footRight']}>
-          <Button
-            disabled={!ready || !editable}
-            loading={busy}
-            onClick={() => void proceed()}
-            size="lg"
-            variant="primary"
-          >
-            Дальше: проверка триггера
-            <Icon name="chevronRight" size={16} />
-          </Button>
-        </div>
+        {choosingGame ? (
+          <>
+            {view.game && (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setChoosingGame(false)}
+              >
+                Оставить прежнюю рамку
+              </Button>
+            )}
+            <div className={styles['footRight']}>
+              <Button
+                variant="primary"
+                size="lg"
+                disabled={!editable || !gameDraft}
+                loading={busy}
+                onClick={() => void applyGame()}
+              >
+                Подтвердить область игры
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Button
+              disabled={!dirty || busy || !editable}
+              onClick={() => setDraft(saved)}
+              variant="ghost"
+            >
+              <Icon name="refresh" size={14} />
+              Вернуть сохранённую
+            </Button>
+            <div className={styles['footRight']}>
+              <Button
+                disabled={!ready || !editable}
+                loading={busy}
+                onClick={() => void proceed()}
+                size="lg"
+                variant="primary"
+              >
+                Дальше: проверка триггера
+                <Icon name="chevronRight" size={16} />
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </>
   )

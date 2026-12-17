@@ -165,7 +165,7 @@ describe('setup flow: new profile', () => {
       { session: { initial: sessionView() } },
     )
     await findEditor()
-    expect(screen.getByText(/Автоматического поиска нет/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Выделить область игры' })).toBeVisible()
     expect(screen.queryByText(/сканир/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Чеддер/)).not.toBeInTheDocument()
   })
@@ -349,6 +349,25 @@ describe('setup flow: new profile', () => {
       await screen.findByRole('heading', { name: /Перенастройка «Основной»/ }),
     ).toBeVisible()
     expect(world.bridge.crTools.setup.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('selects a game in a studio window before drawing a trigger', async () => {
+    const world = mountSetup(
+      { name: 'setup', intent: { kind: 'resume' } },
+      { session: { initial: sessionView({ game: null }) } },
+    )
+    await screen.findByRole('heading', { name: 'Выделите область игры' })
+    await within(await screen.findByRole('group', { name: STAGE })).findByRole('img')
+    const confirm = screen.getByRole('button', { name: 'Подтвердить область игры' })
+    expect(confirm).toBeDisabled()
+    draw({ x: 0.25, y: 0.1, width: 0.2, height: 0.8 })
+    fireEvent.click(confirm)
+    await findEditor()
+    expect(setRegionCalls(world)[0]?.region).toBe('game')
+    expect(screen.getByTestId('game-viewport').style.left).toBe('25%')
+    draw({ x: 0.3, y: 0.2, width: 0.3, height: 0.2 })
+    fireEvent.click(tab(/^Ник соперника/))
+    await waitFor(() => expect(setRegionCalls(world)[1]?.rect['width']).toBeCloseTo(0.15))
   })
 
   it('draws the game outline in the editor and on the check, without any caption', async () => {

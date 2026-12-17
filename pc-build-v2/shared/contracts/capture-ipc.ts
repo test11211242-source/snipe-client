@@ -146,6 +146,10 @@ export const SetRegionPayloadSchema = SetupCommandSchema.extend({
   region: RegionKindSchema,
   rect: NormalizedRectSchema,
 }).strict()
+export const EditRegionPayloadSchema = SetRegionPayloadSchema.extend({
+  region: z.union([RegionKindSchema, z.literal('game')]),
+})
+export type EditRegionPayload = z.infer<typeof EditRegionPayloadSchema>
 export const SetupSessionResultSchema = SetupSessionViewSchema
 export const RetryDetectionResponseSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), session: SetupSessionResultSchema }).strict(),

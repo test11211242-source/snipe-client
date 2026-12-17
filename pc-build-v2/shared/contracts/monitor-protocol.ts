@@ -71,6 +71,7 @@ export const MonitorCommandLayoutSchema = z
     layoutSource: z.enum(['setup', 'learned']),
     calibratedAt: z.iso.datetime(),
     gameAspect: GameAspectSchema,
+    manualViewport: NormalizedRectSchema.optional(),
     windowChrome: MonitorWindowChromeSchema,
     regions: MonitorRegionsSchema,
     trigger: GameTriggerSchema,
