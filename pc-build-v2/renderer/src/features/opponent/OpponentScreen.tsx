@@ -1,3 +1,4 @@
+import { scanFailure } from '../../../../shared/scanFailure'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -65,7 +66,7 @@ export function OpponentScreen(): React.JSX.Element {
     const name =
       result.kind === 'player_found'
         ? result.player.name
-        : (result.searchedNickname ?? 'Ник не прочитан')
+        : (result.searchedNickname ?? scanFailure(result).title)
     const phase = selectRunPhase(view, hasProfiles)
     const hint =
       view !== null &&

@@ -392,13 +392,13 @@ describe('opponent card: states', () => {
     expect(screen.getByText('Ищем игрока в базе…')).toBeVisible()
   })
 
-  it('explains «нет в базе» and «ник не прочитан» without red alarms', async () => {
+  it('explains «игрок не найден» and «ник не прочитан» without red alarms', async () => {
     await renderMain({ monitor: running({ results: [failure(1, 'player_not_found')] }) })
-    expect(await screen.findByText('Игрока нет в базе')).toBeVisible()
-    expect(screen.getByText('Прочитано: «Ник1»')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Игрок не найден' })).toBeVisible()
+    expect(screen.getByText('Прочитан ник: Ник1', { selector: 'p' })).toBeVisible()
 
     pushView(running({ results: [failure(2, 'recognition_failed')] }))
-    expect(await screen.findByText('Не удалось прочитать ник')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Ник не прочитан' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Перенастроить профиль' }))
     expect(await screen.findByRole('dialog', { name: 'Профили' })).toBeVisible()
   })
@@ -439,7 +439,7 @@ describe('opponent card: states', () => {
     expect(
       screen.queryByRole('button', { name: 'Повторить поиск' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByText('Сервис поиска временно недоступен')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Поиск недоступен' })).toBeVisible()
   })
 
   it('removes the retry button when the retry window closes', async () => {
@@ -669,7 +669,7 @@ describe('history', () => {
       }),
     )
     fireEvent.click(await screen.findByRole('button', { name: /Ник69/ }))
-    expect(await screen.findByText('Игрока нет в базе')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Игрок не найден' })).toBeVisible()
     expect(screen.getByText('Просмотр прошлого результата')).toBeVisible()
   })
 

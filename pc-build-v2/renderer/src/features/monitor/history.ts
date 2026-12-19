@@ -1,3 +1,4 @@
+import { scanFailure, deckFailure } from '../../../../shared/scanFailure'
 import type { MonitorResult } from '../../../../shared/models/monitor'
 
 /** Page size of "Показать ещё" and of the first history load. */
@@ -41,34 +42,37 @@ export function describeResult(result: MonitorResult): HistoryRowModel {
         tone: 'ok',
         title: result.player.name,
         rating: result.player.rating,
-        detail: result.player.clan ?? 'Без клана',
+        detail:
+          deckFailure(result.decks[0]?.cards.length ?? 0)?.title ??
+          result.player.clan ??
+          'Без клана',
       }
     case 'player_not_found':
       return {
         ...base,
         icon: 'search',
         tone: 'neutral',
-        title: result.searchedNickname ?? 'Нет в базе',
+        title: scanFailure(result).title,
         rating: null,
-        detail: 'нет в базе',
+        detail: scanFailure(result).hint,
       }
     case 'recognition_failed':
       return {
         ...base,
         icon: 'scan',
         tone: 'warn',
-        title: 'Ник не прочитан',
+        title: scanFailure(result).title,
         rating: null,
-        detail: 'не удалось распознать',
+        detail: scanFailure(result).hint,
       }
     case 'service_error':
       return {
         ...base,
         icon: 'alert',
         tone: 'danger',
-        title: result.searchedNickname ?? 'Сбой сервиса',
+        title: scanFailure(result).title,
         rating: null,
-        detail: result.authBlocked ? 'нужен вход' : 'сервис недоступен',
+        detail: scanFailure(result).hint,
       }
   }
 }

@@ -543,7 +543,7 @@ describe('WidgetApp', () => {
     it.each([
       [
         'player_not_found',
-        'Нет в базе',
+        'Игрок не найден',
         { kind: 'player_not_found' as const, message: 'Игрок не найден' },
       ],
       [
@@ -553,7 +553,7 @@ describe('WidgetApp', () => {
       ],
       [
         'service_error',
-        'Сбой сервиса',
+        'Поиск недоступен',
         { kind: 'service_error' as const, message: 'Сервис недоступен' },
       ],
     ])('shows %s calmly', async (_kind, status, patch) => {

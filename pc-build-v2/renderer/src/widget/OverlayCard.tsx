@@ -1,3 +1,4 @@
+import { deckFailure } from '../../../shared/scanFailure'
 import type { CSSProperties } from 'react'
 
 import type { WidgetView } from '../../../shared/models/widget'
@@ -108,6 +109,10 @@ export function OverlayCard({
 }): React.JSX.Element {
   const { settings } = view
   const body = model.body
+  const missing =
+    body.kind === 'found'
+      ? deckFailure(body.result.decks[deckIndex]?.cards.length ?? 0)
+      : null
   const style: CSSProperties & { '--ow-k': number } = { '--ow-k': view.scale }
   return (
     <main
@@ -200,10 +205,17 @@ export function OverlayCard({
             ) : null}
           </div>
           {compact ? null : <ClanLine clan={body.result.player.clan} />}
-          {body.result.decks.length === 0 && !compact ? (
-            <p className={styles['text']}>Профиль игрока получен без колод.</p>
+          {missing && body.result.decks.length === 0 ? (
+            <p className={styles['text']}>
+              {missing.title} · {missing.hint}
+            </p>
           ) : (
             <>
+              {missing && (
+                <p className={styles['text']}>
+                  {missing.title} · {missing.hint}
+                </p>
+              )}
               <OverlayDeck
                 art={!measuring}
                 deckIndex={deckIndex}

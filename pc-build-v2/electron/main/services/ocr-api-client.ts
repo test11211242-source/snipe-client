@@ -1,3 +1,5 @@
+import type { ScanReason } from '../../../shared/scanFailure'
+import messages from '../../../shared/scanMessages.json'
 import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
@@ -102,10 +104,12 @@ function serviceResult(
   message: string,
   retryable: boolean,
   authBlocked = false,
+  failureReason: ScanReason = authBlocked ? 'auth' : 'error',
 ): MonitorResult {
   return MonitorResultSchema.parse({
     id: randomUUID(),
     kind: 'service_error',
+    failureReason,
     timestamp: request.timestamp,
     searchMode: 'fast',
     deckMode: request.deckMode,
@@ -173,6 +177,21 @@ export function normalizeOcrResponse(
     searchedNickname,
   }
 
+  const reason = body['failure_kind']
+  if (reason === 'unavailable' || body['deck_error']) {
+    return serviceResult(request, messages.unavailable.title, true, false, 'unavailable')
+  }
+  if (
+    reason === 'clan_required' ||
+    body['error'] === 'GT search requires visible clan name'
+  ) {
+    return MonitorResultSchema.parse({
+      ...common,
+      kind: 'recognition_failed',
+      failureReason: 'clan_required',
+      message: messages.clan_required.title,
+    })
+  }
   if (body['success'] === true && player !== null) {
     const name = safeText(player['name'] ?? player['nickname'])
     if (name === null) {
@@ -187,25 +206,34 @@ export function normalizeOcrResponse(
         rating: safeInteger(player['rating'] ?? player['trophies']),
         clan: safeText(player['clan_name'] ?? player['clan']),
       },
-      decks: normalizeDecks(body['decks']),
+      decks:
+        body['no_deck_for_mode'] || body['no_path_of_legends']
+          ? []
+          : normalizeDecks(body['decks']),
     })
   }
 
-  if (body['player_not_found'] === true) {
-    return MonitorResultSchema.parse({
-      ...common,
-      kind: 'player_not_found',
-      message: safeText(body['error'] ?? search?.['message']) ?? 'Игрок не найден',
-    })
-  }
-
-  if (ocr?.['found'] === false || body['success'] === false) {
+  if (reason === 'ocr_not_found' || ocr?.['found'] === false) {
     return MonitorResultSchema.parse({
       ...common,
       kind: 'recognition_failed',
-      message:
-        safeText(body['error'] ?? ocr?.['error'] ?? ocr?.['reason']) ??
-        'Данные игрока не распознаны',
+      failureReason: 'unreadable',
+      message: messages.unreadable.title,
+    })
+  }
+  if (
+    body['player_not_found'] === true ||
+    reason === 'not_found' ||
+    (body['success'] !== true &&
+      (ocr?.['found'] === true ||
+        searchedNickname !== null ||
+        search?.['found'] === false))
+  ) {
+    return MonitorResultSchema.parse({
+      ...common,
+      kind: 'player_not_found',
+      failureReason: 'not_found',
+      message: messages.not_found.title,
     })
   }
 
@@ -350,9 +378,39 @@ export class OcrApiClient {
       response = await this.send(request, token)
     }
     if (!(response instanceof Response)) return response
-    if (response.status === 401 || response.status === 403) {
+    if (!response.ok) {
       await response.body?.cancel().catch(() => undefined)
-      return serviceResult(request, 'Доступ к распознаванию заблокирован', false, true)
+      const status = response.status
+      const reason: ScanReason =
+        status === 401
+          ? 'auth'
+          : status === 403
+            ? 'blocked'
+            : status === 404
+              ? 'not_found'
+              : status === 429
+                ? 'limit'
+                : [400, 413, 422].includes(status)
+                  ? 'unreadable'
+                  : status >= 500
+                    ? 'unavailable'
+                    : 'error'
+      if (reason === 'not_found' || reason === 'unreadable') {
+        return normalizeOcrResponse(
+          {
+            success: false,
+            failure_kind: reason === 'not_found' ? 'not_found' : 'ocr_not_found',
+          },
+          request,
+        )
+      }
+      return serviceResult(
+        request,
+        messages[reason].title,
+        status >= 500,
+        status === 401 || status === 403,
+        reason,
+      )
     }
     let text: string | null
     try {
@@ -362,7 +420,7 @@ export class OcrApiClient {
         endpoint: '/api/ocr/process',
         error,
       })
-      return serviceResult(request, 'Соединение прервалось во время ответа OCR', true)
+      return serviceResult(request, messages.offline.title, true, false, 'offline')
     }
     if (text === null)
       return serviceResult(request, 'Ответ сервиса слишком большой', false)
@@ -371,15 +429,6 @@ export class OcrApiClient {
       json = text.length > 0 ? (JSON.parse(text) as unknown) : null
     } catch {
       return serviceResult(request, 'Сервис распознавания вернул некорректный JSON', true)
-    }
-    if (!response.ok) {
-      return serviceResult(
-        request,
-        response.status >= 500
-          ? 'Сервис распознавания временно недоступен'
-          : 'Сервис отклонил запрос',
-        response.status >= 500 || response.status === 429,
-      )
     }
     return normalizeOcrResponse(json, request)
   }
@@ -427,10 +476,12 @@ export class OcrApiClient {
             ? 'Распознавание не завершилось за 150 секунд'
             : 'Распознавание отменено',
           controller.signal.reason === timeoutReason,
+          false,
+          controller.signal.reason === timeoutReason ? 'timeout' : 'error',
         )
       }
       this.logger.warn('OCR request failed', { endpoint: '/api/ocr/process', error })
-      return serviceResult(request, 'Нет соединения с сервисом распознавания', true)
+      return serviceResult(request, messages.offline.title, true, false, 'offline')
     } finally {
       clearTimeout(timer)
       request.signal.removeEventListener('abort', cancel)

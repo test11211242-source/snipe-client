@@ -1,3 +1,4 @@
+import { deckFailure, scanFailure } from '../../../../shared/scanFailure'
 import { useState } from 'react'
 
 import type {
@@ -73,6 +74,7 @@ function FoundBody({ result }: { result: Found }): React.JSX.Element {
   const [selection, setSelection] = useState({ resultId: '', index: 0 })
   const requested = selection.resultId === result.id ? selection.index : 0
   const deckIndex = Math.min(requested, Math.max(0, result.decks.length - 1))
+  const missing = deckFailure(result.decks[deckIndex]?.cards.length ?? 0)
   const linkAccount = (): void => {
     setH2hOpen(false)
     navigate({ name: 'settings', section: 'accounts' })
@@ -119,9 +121,9 @@ function FoundBody({ result }: { result: Found }): React.JSX.Element {
         </div>
       </div>
 
-      {result.decks.length === 0 ? (
-        <State headingLevel={3} icon="layers" title="Колоды не найдены">
-          Профиль игрока получен без колод.
+      {missing !== null && result.decks.length === 0 ? (
+        <State headingLevel={3} icon="layers" title={missing.title}>
+          {missing.hint}
         </State>
       ) : (
         <>
@@ -130,6 +132,11 @@ function FoundBody({ result }: { result: Found }): React.JSX.Element {
             onSelect={(index) => setSelection({ resultId: result.id, index })}
             selected={deckIndex}
           />
+          {missing && (
+            <State headingLevel={3} icon="layers" title={missing.title}>
+              {missing.hint}
+            </State>
+          )}
           <div className={styles['decksRow']}>
             <DeckView
               deckIndex={deckIndex}
@@ -180,37 +187,33 @@ function NotFoundBody({
 }): React.JSX.Element {
   const { openProfiles } = useShellActions()
   const auth = useAuth()
-  const nickname = result.searchedNickname
+  const failure = scanFailure(result)
   switch (result.kind) {
     case 'player_not_found':
       return (
-        <State
-          icon="search"
-          meta={nickname === null ? undefined : `Прочитано: «${nickname}»`}
-          title="Игрока нет в базе"
-        >
-          Такого игрока не нашли. Если ник прочитан с ошибкой, в следующем бою всё
-          получится.
+        <State icon="search" title={failure.title}>
+          {failure.hint}
         </State>
       )
     case 'recognition_failed':
       return (
         <State
           actions={
-            <Button onClick={openProfiles} variant="ghost">
-              Перенастроить профиль
-            </Button>
+            failure.reason === 'clan_required' ? undefined : (
+              <Button onClick={openProfiles} variant="ghost">
+                Перенастроить профиль
+              </Button>
+            )
           }
           icon="scan"
-          meta={result.message}
-          title="Не удалось прочитать ник"
+          title={failure.title}
           tone="warn"
         >
-          В следующем бою попробуем снова. Если повторяется, перенастройте профиль.
+          {failure.hint}
         </State>
       )
     case 'service_error':
-      if (result.authBlocked)
+      if (failure.reason === 'auth')
         return (
           <State
             actions={
@@ -219,10 +222,10 @@ function NotFoundBody({
               </Button>
             }
             icon="user"
-            title="Нужно войти в аккаунт"
+            title={failure.title}
             tone="warn"
           >
-            Сервис поиска не принял вход. Войдите снова — поиск продолжится.
+            {failure.hint}
           </State>
         )
       return (
@@ -236,13 +239,10 @@ function NotFoundBody({
             )
           }
           icon="alert"
-          meta={result.message}
-          title="Сервис поиска временно недоступен"
+          title={failure.title}
           tone="danger"
         >
-          {nickname === null
-            ? 'Ник прочитан, но сервер не ответил.'
-            : `Ник «${nickname}» прочитан, но сервер не ответил.`}
+          {failure.hint}
         </State>
       )
   }

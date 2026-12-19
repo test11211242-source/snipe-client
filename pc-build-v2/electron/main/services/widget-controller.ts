@@ -30,6 +30,7 @@ function projectResult(result: MonitorResult | null): WidgetResult | null {
     kind: result.kind,
     timestamp: result.timestamp,
     searchedNickname: result.searchedNickname,
+    failureReason: result.failureReason,
     reprocessed: result.reprocessed,
   }
   if (result.kind === 'player_found') {
