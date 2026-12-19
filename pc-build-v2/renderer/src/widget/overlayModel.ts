@@ -1,3 +1,4 @@
+import { scanFailure } from '../../../shared/scanFailure'
 import type { WidgetResult, WidgetView } from '../../../shared/models/widget'
 
 type FoundResult = Extract<WidgetResult, { kind: 'player_found' }>
@@ -89,41 +90,21 @@ export function selectOverlayModel(view: WidgetView): OverlayModel {
           body: { kind: 'found', result },
         }
       case 'player_not_found':
-        return {
-          status: 'Нет в базе',
-          tone: 'neutral',
-          busy: false,
-          body: {
-            kind: 'message',
-            title: result.searchedNickname ?? 'Игрока нет в базе',
-            text: 'Такого игрока не нашли.',
-          },
-        }
       case 'recognition_failed':
+      case 'service_error': {
+        const failure = scanFailure(result)
         return {
-          status: 'Ник не прочитан',
-          tone: 'warn',
+          status: 'Поиск завершён',
+          tone:
+            result.kind === 'player_not_found'
+              ? 'neutral'
+              : result.kind === 'recognition_failed'
+                ? 'warn'
+                : 'danger',
           busy: false,
-          body: {
-            kind: 'message',
-            title: 'Не удалось прочитать ник',
-            text: 'В следующем бою попробуем снова.',
-          },
+          body: { kind: 'message', title: failure.title, text: failure.hint },
         }
-      case 'service_error':
-        return {
-          status: 'Сбой сервиса',
-          tone: 'danger',
-          busy: false,
-          body: {
-            kind: 'message',
-            title: 'Сервис поиска недоступен',
-            text:
-              result.searchedNickname === null
-                ? 'Ник прочитан, но сервер не ответил.'
-                : `Ник «${result.searchedNickname}» прочитан, но сервер не ответил.`,
-          },
-        }
+      }
     }
   }
   if (monitorState === 'STARTING' || monitorState === 'PREFLIGHT')

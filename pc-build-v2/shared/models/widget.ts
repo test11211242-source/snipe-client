@@ -1,3 +1,4 @@
+import { ScanReasonSchema } from '../scanFailure'
 import { z } from 'zod'
 import {
   MonitorPublicErrorSchema,
@@ -97,6 +98,7 @@ const WidgetDeckSchema = z
 const WidgetResultBaseSchema = z.object({
   id: z.uuid(),
   timestamp: z.iso.datetime(),
+  failureReason: ScanReasonSchema.optional(),
   searchedNickname: SafeTextSchema.nullable(),
   reprocessed: z.boolean().default(false),
 })

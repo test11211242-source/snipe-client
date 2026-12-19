@@ -34,6 +34,22 @@ afterEach(() => {
 })
 
 describe('normalizeOcrResponse', () => {
+  it.each([
+    [{ player_not_found: true, failure_kind: 'clan_required' }, 'clan_required'],
+    [
+      { player_not_found: true, error: 'GT search requires visible clan name' },
+      'clan_required',
+    ],
+    [{ player_not_found: true, failure_kind: 'unavailable' }, 'unavailable'],
+    [{ success: true, deck_error: 'failure', player: { name: 'A' } }, 'unavailable'],
+    [{ ocr_result: { found: true, nickname: 'Luna' } }, 'not_found'],
+    [{ ocr_result: { found: false } }, 'unreadable'],
+  ] as const)('maps %o to %s', (body, reason) => {
+    expect(
+      normalizeOcrResponse(Object.assign({ success: false }, body), requestMeta),
+    ).toMatchObject({ failureReason: reason })
+  })
+
   it('preserves bounded player and deck data', () => {
     const result = normalizeOcrResponse(
       {
@@ -126,6 +142,33 @@ describe('OcrApiClient', () => {
     expect(logged).not.toContain('new-token')
     expect(logged).not.toContain(png().toString('base64'))
   })
+
+  it.each([
+    [400, 'unreadable'],
+    [401, 'auth'],
+    [403, 'blocked'],
+    [404, 'not_found'],
+    [429, 'limit'],
+    [503, 'unavailable'],
+  ] as const)(
+    'maps HTTP %s even when the response is not JSON',
+    async (status, reason) => {
+      const client = new OcrApiClient(
+        vi
+          .fn<typeof fetch>()
+          .mockImplementation(() => Promise.resolve(new Response('error', { status }))),
+        { getAccessToken: vi.fn().mockResolvedValue('token') },
+        createProductionServerConfig(),
+        logger(),
+      )
+      const result = await client.process({
+        ...requestMeta,
+        image: png(),
+        signal: new AbortController().signal,
+      })
+      expect(result.failureReason).toBe(reason)
+    },
+  )
 
   it('reports auth blocking, oversized responses, and network errors as service errors', async () => {
     const auth = { getAccessToken: vi.fn().mockResolvedValue('token') }

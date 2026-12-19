@@ -1,3 +1,4 @@
+import { ScanReasonSchema } from '../scanFailure'
 import { z } from 'zod'
 
 import { MonitorLearningCodeSchema } from '../contracts/monitor-protocol'
@@ -54,6 +55,7 @@ const ResultBaseSchema = z.object({
   timestamp: z.iso.datetime(),
   searchMode: LegacyResultSearchModeSchema,
   deckMode: DeckModeSchema,
+  failureReason: ScanReasonSchema.optional(),
   searchedNickname: OptionalSafeTextSchema,
   reprocessed: z.boolean().default(false),
   capturePolicy: z

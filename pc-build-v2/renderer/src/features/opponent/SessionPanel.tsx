@@ -29,7 +29,7 @@ export function SessionStats({
   const cells: { label: string; value: number; tone: 'ok' | 'warn' | 'danger' | null }[] =
     [
       { label: 'Найдено', value: stats.playersFound, tone: null },
-      { label: 'Нет в базе', value: stats.playersNotFound, tone: null },
+      { label: 'Без совпадения', value: stats.playersNotFound, tone: null },
       { label: 'Не прочитано', value: stats.recognitionFailures, tone: 'warn' },
       { label: 'Ошибки сервиса', value: stats.serviceErrors, tone: 'danger' },
     ]
@@ -193,7 +193,7 @@ export function SummaryCard({
       : `${clockTime(summary.startedAt)}–${clockTime(summary.endedAt)}`
   const cells = [
     { label: 'найдено', value: stats.playersFound, tone: undefined },
-    { label: 'нет в базе', value: stats.playersNotFound, tone: undefined },
+    { label: 'без совпадения', value: stats.playersNotFound, tone: undefined },
     { label: 'не прочитано', value: stats.recognitionFailures, tone: 'warn' },
     { label: 'ошибки сервиса', value: stats.serviceErrors, tone: 'danger' },
     {

@@ -1,3 +1,4 @@
+import { scanFailure } from '../../../../shared/scanFailure'
 import type {
   DeckMode,
   MonitorResult,
@@ -40,11 +41,11 @@ function resultStatus(result: MonitorResult): {
     case 'player_found':
       return { text: `найден в ${time}`, tone: 'ok' }
     case 'player_not_found':
-      return { text: `нет в базе · ${time}`, tone: 'neutral' }
+      return { text: `${scanFailure(result).title} · ${time}`, tone: 'neutral' }
     case 'recognition_failed':
-      return { text: `ник не прочитан · ${time}`, tone: 'warn' }
+      return { text: `${scanFailure(result).title} · ${time}`, tone: 'warn' }
     case 'service_error':
-      return { text: `сбой сервиса · ${time}`, tone: 'danger' }
+      return { text: `${scanFailure(result).title} · ${time}`, tone: 'danger' }
   }
 }
 
