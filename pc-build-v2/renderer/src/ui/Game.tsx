@@ -12,21 +12,30 @@ import { Icon } from './Icon'
 import styles from './Game.module.css'
 import ratingIcon from './assets/rating.png'
 
-/** Rating: always the medal icon + number. */
+import league1 from './assets/league-1.webp'
+import league2 from './assets/league-2.webp'
+import league3 from './assets/league-3.webp'
+import league4 from './assets/league-4.webp'
+import league5 from './assets/league-5.webp'
+import league6 from './assets/league-6.webp'
+
+const icons = [ratingIcon, league1, league2, league3, league4, league5, league6]
 export function Rating({
+  league,
   value,
   large = false,
 }: {
-  value: number
+  league?: number | undefined
+  value: number | null
   large?: boolean
 }): React.JSX.Element {
   return (
     <span
-      aria-label={`Рейтинг ${value}`}
+      aria-label={league ? `Лига ${league}` : `Рейтинг ${value}`}
       className={cx(styles['rating'], large && styles['ratingLg'])}
     >
-      <img alt="" aria-hidden="true" src={ratingIcon} />
-      <b>{value.toLocaleString('ru-RU')}</b>
+      <img alt="" aria-hidden="true" src={icons[league ?? 0]} />
+      <b>{league ? `Лига ${league}` : value}</b>
     </span>
   )
 }

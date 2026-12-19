@@ -5,6 +5,7 @@ export interface SessionOpponent {
   id: string
   name: string
   tag: string
+  league?: number | undefined
   rating: number | null
   clan: string | null
 }
@@ -22,6 +23,7 @@ export function sessionOpponents(view: MonitorView | null): SessionOpponent[] {
       id: result.id,
       name: result.player.name,
       tag: parsed.data,
+      league: result.player.league,
       rating: result.player.rating,
       clan: result.player.clan,
     })

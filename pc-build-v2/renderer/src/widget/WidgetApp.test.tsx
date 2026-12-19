@@ -272,6 +272,22 @@ describe('WidgetApp', () => {
     )
   })
 
+  it('prefers the scanned league icon over older medals', async () => {
+    const result = widgetView.result
+    if (result?.kind !== 'player_found') throw new Error('Expected player fixture')
+    vi.mocked(window.crToolsWidget.getView).mockResolvedValue({
+      ...widgetView,
+      result: { ...result, player: { ...result.player, league: 5 } },
+    })
+    render(<WidgetApp />)
+    const badge = await screen.findByLabelText('Лига 5')
+    expect(badge.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('league-5.webp'),
+    )
+    expect(screen.queryByLabelText('Рейтинг 2000')).toBeNull()
+  })
+
   it('renders compact as 2x4 with only nickname, medals and inline deck numbers', async () => {
     const { container } = render(<WidgetApp />)
     const normal = await screen.findByRole('list', { name: 'Карты колоды 1' })

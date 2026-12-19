@@ -33,7 +33,9 @@ function PaletteResult({
           </div>
           {opponent === undefined ? null : <ClanLine clan={opponent.clan} />}
         </div>
-        {opponent?.rating == null ? null : <Rating large value={opponent.rating} />}
+        {opponent == null || (opponent.rating == null && !opponent.league) ? null : (
+          <Rating large league={opponent.league} value={opponent.rating} />
+        )}
       </div>
       <H2HCard onLinkAccount={onLinkAccount} onRetry={retry} state={state} />
       <div className={styles['foot']}>
@@ -112,8 +114,8 @@ export function TagPalette({ onClose }: { onClose: () => void }): React.JSX.Elem
                   sub={opponent.clan ?? <ClanLine clan={null} />}
                   title={opponent.name}
                   trail={
-                    opponent.rating === null ? undefined : (
-                      <Rating value={opponent.rating} />
+                    opponent.rating === null && !opponent.league ? undefined : (
+                      <Rating league={opponent.league} value={opponent.rating} />
                     )
                   }
                 />

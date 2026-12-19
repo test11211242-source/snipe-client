@@ -163,7 +163,7 @@ describe('opponent card: found', () => {
     ).toBeVisible()
     expect(screen.getByText('Рейтинг')).toBeVisible()
     expect(
-      within(screen.getByRole('region', { name: 'Соперник' })).getByText('2 487'),
+      within(screen.getByRole('region', { name: 'Соперник' })).getByText('2487'),
     ).toBeVisible()
     expect(screen.getByText(/Колода/, { selector: 'span' })).toHaveTextContent(
       'Колода 1 из 3',
