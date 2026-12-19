@@ -110,6 +110,7 @@ export const WidgetResultSchema = z.discriminatedUnion('kind', [
       .object({
         name: SafeTextSchema,
         tag: SafeTextSchema.nullable(),
+        league: z.number().int().min(1).max(6).optional(),
         rating: z.number().int().min(0).max(100_000).nullable(),
         clan: SafeTextSchema.nullable(),
       })

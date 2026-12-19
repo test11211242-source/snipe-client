@@ -193,6 +193,9 @@ export function normalizeOcrResponse(
     })
   }
   if (body['success'] === true && player !== null) {
+    const ranked = request.deckMode === 'pol'
+    const league = safeInteger(player['pol_league_number'] ?? ocr?.['pol_league_number'])
+    const medals = safeInteger(player['rating'])
     const name = safeText(player['name'] ?? player['nickname'])
     if (name === null) {
       return serviceResult(request, 'Сервис вернул результат игрока без имени', true)
@@ -203,7 +206,8 @@ export function normalizeOcrResponse(
       player: {
         name,
         tag: safeText(player['tag']),
-        rating: safeInteger(player['rating'] ?? player['trophies']),
+        ...(ranked && league && league <= 6 ? { league } : {}),
+        rating: ranked && medals && medals > 0 ? medals : null,
         clan: safeText(player['clan_name'] ?? player['clan']),
       },
       decks:

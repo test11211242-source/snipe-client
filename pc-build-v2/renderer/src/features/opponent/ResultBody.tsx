@@ -112,11 +112,13 @@ function FoundBody({ result }: { result: Found }): React.JSX.Element {
           {tier === 'wide' ? null : block('line')}
         </div>
         <div className={styles['ratingBox']}>
-          <span className={styles['caption']}>Рейтинг</span>
-          {result.player.rating === null ? (
+          <span className={styles['caption']}>
+            {result.player.league ? 'Лига' : 'Рейтинг'}
+          </span>
+          {result.player.rating === null && !result.player.league ? (
             <span className={styles['caption']}>нет данных</span>
           ) : (
-            <Rating large value={result.player.rating} />
+            <Rating large league={result.player.league} value={result.player.rating} />
           )}
         </div>
       </div>

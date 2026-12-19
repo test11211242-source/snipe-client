@@ -182,9 +182,12 @@ export function OverlayCard({
             <h1 className={styles['name']} title={body.result.player.name}>
               {body.result.player.name}
             </h1>
-            {body.result.player.rating === null ? null : (
+            {body.result.player.rating === null && !body.result.player.league ? null : (
               <span className={styles['rating']}>
-                <Rating value={body.result.player.rating} />
+                <Rating
+                  league={body.result.player.league}
+                  value={body.result.player.rating}
+                />
               </span>
             )}
             {compact && body.result.decks.length > 1 ? (

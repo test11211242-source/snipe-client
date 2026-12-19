@@ -24,6 +24,7 @@ export interface HistoryRowModel {
   tone: 'ok' | 'neutral' | 'warn' | 'danger'
   title: string
   /** Rating/clan or a short reason. */
+  league?: number | undefined
   rating: number | null
   detail: string
   /** Same canonical tag already met today: only from the structured `repeat` field. */
@@ -41,6 +42,7 @@ export function describeResult(result: MonitorResult): HistoryRowModel {
         icon: 'check',
         tone: 'ok',
         title: result.player.name,
+        league: result.player.league,
         rating: result.player.rating,
         detail:
           deckFailure(result.decks[0]?.cards.length ?? 0)?.title ??

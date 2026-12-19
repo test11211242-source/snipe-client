@@ -81,9 +81,9 @@ function HistoryRow({
       <span className={styles['main']}>
         <b>{model.title}</b>
         <span className={styles['sub']}>
-          {model.rating === null ? null : (
+          {model.rating === null && !model.league ? null : (
             <>
-              <Rating value={model.rating} />
+              <Rating league={model.league} value={model.rating} />
               <span aria-hidden="true">•</span>
             </>
           )}

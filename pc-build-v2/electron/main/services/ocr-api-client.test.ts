@@ -50,6 +50,19 @@ describe('normalizeOcrResponse', () => {
     ).toMatchObject({ failureReason: reason })
   })
 
+  it('shows ranked league separately from medals and ignores tournament scores', () => {
+    const data = {
+      success: true,
+      player: { name: 'Nova', rating: 2090, pol_league_number: 6 },
+    }
+    expect(normalizeOcrResponse(data, requestMeta)).toMatchObject({
+      player: { league: 6 },
+    })
+    const other = normalizeOcrResponse(data, { ...requestMeta, deckMode: 'gt' })
+    expect(other).toMatchObject({ player: { rating: null } })
+    expect(other).not.toHaveProperty('player.league')
+  })
+
   it('preserves bounded player and deck data', () => {
     const result = normalizeOcrResponse(
       {
