@@ -348,3 +348,24 @@ describe('ImageAssetService', () => {
     ).rejects.toThrow()
   })
 })
+
+it('recovers the exact missing evolution from the fixed app endpoint and caches it', async () => {
+  const path = '/cardevolutions/300/Queen_1.png'
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(
+      new Response(new Uint8Array(png()), { headers: { 'content-type': 'image/png' } }),
+    )
+  const service = new ImageAssetService(
+    { getRetainedResult: () => result('https://api-assets.clashroyale.com' + path) },
+    fetcher,
+  )
+  const first = await service.getCardAsset(request)
+  expect(first.kind).not.toBe('unavailable')
+  expect(fetcher.mock.calls[1]?.[0]).toEqual(
+    new URL('https://api.artcsworld.xyz/api/cards/fallback' + path),
+  )
+  expect(await service.getCardAsset(request)).toEqual(first)
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})

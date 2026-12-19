@@ -34,6 +34,7 @@ export interface ImageAssetPersistence {
 }
 
 interface CachedAsset {
+  retryAt?: number
   bytes: Buffer
   mimeType: string
 }
@@ -45,6 +46,7 @@ interface AssetWaiter {
 }
 
 interface PersistentAssetMetadata {
+  retryAt?: number
   url: string
   mimeType: string
 }
@@ -240,7 +242,7 @@ export class ImageAssetService {
 
   private getUrlAsset(initialUrl: URL, foreground: boolean): Promise<CardAssetResult> {
     const cached = this.#cache.get(initialUrl.href)
-    if (cached !== undefined) {
+    if (cached !== undefined && (!cached.retryAt || cached.retryAt > Date.now())) {
       this.#cache.delete(initialUrl.href)
       this.#cache.set(initialUrl.href, cached)
       return Promise.resolve(this.available(cached))
@@ -301,6 +303,11 @@ export class ImageAssetService {
     const persistent = await this.readPersistent(initialUrl)
     if (generation !== this.#generation) return { kind: 'unavailable' }
     if (persistent !== null) {
+      if (persistent.retryAt && persistent.retryAt <= Date.now()) {
+        const fresh = await this.fetchAsset(initialUrl, generation)
+        if (fresh.kind !== 'unavailable' || generation !== this.#generation) return fresh
+        persistent.retryAt = Date.now() + 300_000
+      }
       this.insertCache(initialUrl.href, persistent)
       return this.available(persistent)
     }
@@ -336,11 +343,34 @@ export class ImageAssetService {
         if (redirected === null) return { kind: 'unavailable' }
         currentUrl = redirected
       }
+      let backup: URL | undefined
+      if (
+        response &&
+        [404, 410].includes(response.status) &&
+        /^\/(cards|cardevolutions|cardheroes)\/300\/[a-zA-Z0-9_-]+\.png$/u.test(
+          initialUrl.pathname,
+        )
+      ) {
+        await response.body?.cancel().catch(() => undefined)
+        backup = new URL(
+          'https://api.artcsworld.xyz/api/cards/fallback' + initialUrl.pathname,
+        )
+        response = await this.fetchImplementation(backup, {
+          method: 'GET',
+          redirect: 'error',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          signal: controller.signal,
+        })
+      }
       if (!response?.ok) {
         await response?.body?.cancel().catch(() => undefined)
         return { kind: 'unavailable' }
       }
-      if (response.url.length > 0 && allowedUrl(response.url) === null) {
+      if (
+        response.url.length > 0 &&
+        (backup ? response.url !== backup.href : allowedUrl(response.url) === null)
+      ) {
         await response.body?.cancel().catch(() => undefined)
         return { kind: 'unavailable' }
       }
@@ -366,7 +396,8 @@ export class ImageAssetService {
       ) {
         return { kind: 'unavailable' }
       }
-      const asset = { bytes, mimeType }
+      const asset: CachedAsset = { bytes, mimeType }
+      if (backup) asset.retryAt = Date.now() + MANIFEST_CHECK_INTERVAL_MS
       if (generation !== this.#generation) return { kind: 'unavailable' }
       this.insertCache(initialUrl.href, asset)
       await this.writePersistent(initialUrl, asset)
@@ -470,7 +501,8 @@ export class ImageAssetService {
         await this.removePersistent(paths)
         return null
       }
-      return { bytes, mimeType }
+      const retryAt = metadata['retryAt']
+      return { bytes, mimeType, ...(typeof retryAt === 'number' ? { retryAt } : {}) }
     } catch {
       return null
     }
@@ -487,6 +519,7 @@ export class ImageAssetService {
       const metadata: PersistentAssetMetadata = {
         url: initialUrl.href,
         mimeType: asset.mimeType,
+        ...(asset.retryAt ? { retryAt: asset.retryAt } : {}),
       }
       await Promise.all([
         writeFile(temporaryAsset, asset.bytes, { flag: 'wx' }),
