@@ -39,8 +39,8 @@ The canonical server destination is
 manifest and installer after publication.
 
 The publisher builds and checks on the owner's PC; GitHub only signs and deploys
-that exact installer. Do not dispatch the old hosted-build workflow unless the owner asks. Details and
-recovery: `pc-build-v2/docs/RELEASE_RUNBOOK.md`.
+that exact installer. Do not dispatch the old hosted-build workflow unless the
+owner asks. Details and recovery: `pc-build-v2/docs/RELEASE_RUNBOOK.md`.
 
 ## Verification
 
