@@ -23,10 +23,14 @@ package version may remain at the current public version during development.
 
 - `Собери тестовую Windows-версию` permits
   `publish-update.cmd test`, which builds locally and must not deploy an update.
-- Only `Опубликуй Windows X.Y.Z` permits
-  `publish-update.cmd release X.Y.Z` and its `PUBLISH` confirmation.
-- Requests such as implement, fix, test, build, prepare, merge, or continue do
-  not authorize a release, version bump, signing, or upload.
+- Publish only on the owner's direct request to publish Windows now, with the
+  version named. If the version is missing, run `publish-update.cmd release
+  --plan`, name the proposed version and ask. Then run
+  `publish-update.cmd release X.Y.Z --yes`.
+- Requests such as implement, fix, test, build, prepare, merge, or continue, and
+  questions about readiness, do not authorize a release, version bump, signing,
+  or upload.
+- Use `--critical` and `--skip-e2e` only when the owner asks for them.
 
 Release only from a reviewed, clean, synchronized `main`. The release version
 must be newer than the public manifest and must match reviewed package metadata.
@@ -34,12 +38,9 @@ The canonical server destination is
 `/home/ubuntu/snipe-shared/data/updates/downloads/v2`. Always verify the public
 manifest and installer after publication.
 
-The Windows publisher builds and runs Windows gates on the owner's PC. GitHub
-only validates, signs and deploys the exact local installer through
-`pc-build-v2-local-publish.yml`; do not dispatch the old hosted-build workflow
-when the user requests local assembly. Release metadata commits are created
-only after all local gates pass, in an isolated worktree. Development commits
-and reviews remain separate from publication.
+The publisher builds and checks on the owner's PC; GitHub only signs and deploys
+that exact installer. Do not dispatch the old hosted-build workflow unless the owner asks. Details and
+recovery: `pc-build-v2/docs/RELEASE_RUNBOOK.md`.
 
 ## Verification
 
@@ -64,20 +65,7 @@ Never commit or print GitHub tokens, signing keys, publisher config, `.env`
 files, installers, portable runtimes, caches, logs, or generated build output.
 Do not stage unrelated modifications from the original checkout.
 
-## Context-efficient command output
+## Command output
 
-Keep verbose command output out of the conversation.
-
-- Redirect tests, builds, dependency installation, publisher output, large Git
-  status/diffs, and workflow polling to a unique temporary log.
-- Do not use `tee`.
-- Report only pass/fail, exit code, concise test counts, artifact path, version,
-  hash, and workflow URL when relevant.
-- On failure, search the log and show only a small relevant error section.
-- Inspect saved truncated output instead of rerunning a verbose command.
-- Poll GitHub Actions quietly; report only meaningful state changes and the
-  final conclusion.
-- Delete successful temporary logs and never commit them.
-
-Before a substantial operation, send one short progress update. Do not narrate
-routine reads, searches, or every command.
+Keep long logs out of the conversation. Report the result and exit status; on
+failure, show only the relevant fragment. Never commit logs.
