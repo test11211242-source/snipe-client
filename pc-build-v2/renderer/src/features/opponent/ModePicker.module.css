@@ -157,6 +157,12 @@
   color: var(--color-text-3);
   font-size: var(--fs-xs);
 }
+.hint {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-3);
+  font-size: var(--fs-xs);
+}
 .skeletons {
   display: grid;
   gap: var(--space-1);

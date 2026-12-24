@@ -224,6 +224,8 @@ export const MonitorActionEventSchema = ProtocolBaseSchema.extend({
       triggerId: z.uuid(),
       /** nickname: the VS capture; battle: the second zone (nickname and clan) after it. */
       zone: z.enum(['nickname', 'battle']),
+      /** The VS capture shows medals: its search does not wait for the clan. */
+      medals: z.boolean(),
       width: z.number().int().positive().max(8192),
       height: z.number().int().positive().max(8192),
       byteLength: z

@@ -50,8 +50,9 @@ function Option({
 }
 
 /**
- * The search mode, shared with the site through the server (owner, 26.10.2026): Path of
- * Legends, Grand Tournament, or one of the 1v1 events in the game right now.
+ * The search mode, shared with the site through the server (owner, 26.10.2026): «Авто»
+ * (`pol`, the badge on the screen says the mode, 24.12.2026), or by hand Grand Tournament
+ * or one of the 1v1 events in the game right now.
  */
 export function ModePicker({
   deckMode,
@@ -142,8 +143,9 @@ export function ModePicker({
         index={0}
         onSelect={() => onPick('pol', null)}
         selected={deckMode === 'pol'}
-        title="Путь легенд"
+        title="Определяется сам"
       />
+      <p className={styles['hint']}>Если режим определяется плохо, выбери его вручную:</p>
       <Option
         icon={modeIcon('gt')}
         index={1}

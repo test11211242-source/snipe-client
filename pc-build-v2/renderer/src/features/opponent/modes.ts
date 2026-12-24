@@ -30,7 +30,7 @@ export function modeIcon(mode: DeckMode, event?: EventLook | null): string {
 
 export function modeLabel(mode: DeckMode, event?: PickedEvent | null): string {
   if (mode === 'challenge') return event?.title ?? 'Испытание'
-  return mode === 'gt' ? 'Турнир' : 'Путь легенд'
+  return mode === 'gt' ? 'Турнир' : 'Авто'
 }
 
 export function isNew(event: GameEvent, now: number): boolean {

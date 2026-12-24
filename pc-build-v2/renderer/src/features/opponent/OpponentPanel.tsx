@@ -27,7 +27,7 @@ import { ResultBody } from './ResultBody'
 import type { OpponentPresentation } from './types'
 
 const MODE_NAME: Record<DeckMode, string> = {
-  pol: 'Путь легенд',
+  pol: 'Авто',
   gt: 'Турнир',
   challenge: 'Испытание',
 }

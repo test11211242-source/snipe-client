@@ -103,3 +103,16 @@ def test_own_zone_reads_the_line_around_the_measured_icon_position(offset: float
     left = round((x0 + 0.75 * (x1 - x0)) * 1080) - height // 2
     frame[top:top + height, left:left + height] = cv2.resize(shield(), (height, height))
     assert rl.check_rank(frame, RECT, BADGE, templates())["rankEvidence"]["own"] == "league"
+
+
+@pytest.mark.parametrize("share", [0.26, 0.32, 0.41])
+def test_the_medal_is_found_in_a_nickname_zone_of_any_shape(share: float) -> None:
+    def zone(icon) -> np.ndarray:
+        image = np.full((160, 420, 3), 128, np.uint8)
+        size = round(share * 160)
+        if icon is not None:
+            image[80:80 + size, 40:40 + size] = cv2.resize(icon, (size, size), interpolation=cv2.INTER_AREA)
+        return image
+    assert rl.medal_in_zone(zone(medal()), templates())
+    assert not rl.medal_in_zone(zone(shield()), templates())
+    assert not rl.medal_in_zone(zone(None), templates())

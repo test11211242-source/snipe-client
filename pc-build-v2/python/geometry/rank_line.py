@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 
 from geometry.shape_match import ShapeTemplate, best_match, crop_units, orientation_field, ui_unit
@@ -48,6 +49,10 @@ LEAGUE_T = 0.62
 MEDAL_UNSURE = 0.60
 LEAGUE_UNSURE = 0.55
 MARGIN = 0.05
+# The medal in a cut-out nickname zone of any shape (a hand-drawn one too): its height as a
+# share of the zone height. Automatic zones 0.29-0.38, hand-drawn ones seen 0.26-0.41.
+CROP_SHARES = tuple(round(0.17 + 0.03 * step, 2) for step in range(11))
+CROP_MAX_WIDTH = 1000
 
 
 @dataclass(frozen=True)
@@ -119,6 +124,22 @@ def read_line(frame: np.ndarray, rect, zone: tuple[float, float, float, float],
     others = tuple(scale for scale in RANK_SCALES if scale != 1.0)
     league = max(max(nominal), best_match(values, closest, others).score)
     return LineReading(classify(medal, league), medal, league)
+
+
+def medal_in_zone(zone: np.ndarray, templates: RankTemplates) -> bool:
+    """Is the Ultimate Champion medal in the nickname zone sent to the search? Needs no badge
+    geometry, so it works for every profile kind. Doubt is `False`: a cup scores up to 0.66."""
+    height, width = zone.shape[:2]
+    template_height = templates.medal.size[1]
+    for share in CROP_SHARES:
+        scale = template_height / (share * height)
+        size = (round(width * scale), round(height * scale))
+        if min(size) < 8 or size[0] > CROP_MAX_WIDTH:
+            continue
+        image = cv2.resize(zone, size, interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
+        if best_match(orientation_field(image), templates.medal).score >= MEDAL_T:
+            return True
+    return False
 
 
 def check_rank(frame: np.ndarray, rect, badge: Badge, templates: RankTemplates) -> dict[str, Any]:

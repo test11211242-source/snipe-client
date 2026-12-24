@@ -54,9 +54,11 @@ interface SearchAction extends MonitorAction {
 }
 
 /**
- * Modes whose VS screen shows no clan (owner, 26.10.2026): their search takes the second
- * zone, the battle screen's nickname and clan, which the worker captures 2.5–6 s after the
- * VS. Without it by BATTLE_ZONE_WAIT_MS the VS capture is searched.
+ * «Авто» (`pol`, owner, 24.12.2026): medals on the VS screen name the opponent before the
+ * battle, so that capture is searched at once. Anything else (leagues 1–6, cups, no badge,
+ * doubt) and these hand-picked modes take the second zone, the battle screen's nickname and
+ * clan, which the worker captures 2.5–6 s after the VS. Without it by BATTLE_ZONE_WAIT_MS
+ * the VS capture is searched.
  */
 const BATTLE_ZONE_MODES: ReadonlySet<DeckMode> = new Set<DeckMode>(['challenge', 'gt'])
 const BATTLE_ZONE_WAIT_MS = 7_000
@@ -889,7 +891,7 @@ export class MonitorSupervisor {
     )
       return
     if (action.zone === 'battle') {
-      // Path of Legends already searched the VS capture; a late zone has nothing to join.
+      // Medals already searched the VS capture; a late zone has nothing to join.
       const held = this.#heldAction
       if (held === null || held.triggerId !== action.triggerId) return
       this.clearHeldAction()
@@ -906,7 +908,7 @@ export class MonitorSupervisor {
       triggerId: action.triggerId ?? this.#lastTriggerId ?? randomUUID(),
       deckMode: this.#view.preferences.deckMode,
     }
-    if (BATTLE_ZONE_MODES.has(captured.deckMode)) {
+    if (BATTLE_ZONE_MODES.has(captured.deckMode) || !captured.medals) {
       // A new VS before the last one's zone: that battle is gone, search the new one.
       if (this.#heldAction !== null) this.increment('droppedActions')
       this.clearHeldAction()

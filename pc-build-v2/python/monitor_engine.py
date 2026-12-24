@@ -68,7 +68,7 @@ class FrameEvents:
             if engine.triggered_kind == "battle":
                 self.own_battle_id, self.battle_gap = trigger_id, False
         if action is not None:
-            events.append(self._action(action, timestamp, trigger_id, "nickname"))
+            events.append(self._action(action, timestamp, trigger_id, "nickname", engine.medals))
             self.battle_zone_for = {"timestamp": timestamp, "triggerId": trigger_id}
         battle = engine.take_battle_capture()
         if battle is not None and self.battle_zone_for is not None:
@@ -81,10 +81,12 @@ class FrameEvents:
         return events
 
     @staticmethod
-    def _action(capture, timestamp: str, trigger_id: str, zone: str) -> tuple[str, dict[str, Any]]:
-        """`zone`: nickname is the VS capture, battle the second zone (nickname and clan)."""
+    def _action(capture, timestamp: str, trigger_id: str, zone: str,
+                medals: bool = False) -> tuple[str, dict[str, Any]]:
+        """`zone`: nickname is the VS capture, battle the second zone (nickname and clan).
+        `medals`: the VS capture shows them, so its search does not wait for the clan."""
         image, image_width, image_height = capture
-        return ("action", {"timestamp": timestamp, "triggerId": trigger_id, "zone": zone,
+        return ("action", {"timestamp": timestamp, "triggerId": trigger_id, "zone": zone, "medals": medals,
                            "width": image_width, "height": image_height, "byteLength": len(image),
                            "imageBase64": base64.b64encode(image).decode("ascii")})
 
