@@ -643,6 +643,7 @@ describe('MonitorSupervisor game-relative runtime', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.from('synthetic'),
     })
     await vi.waitFor(() =>
@@ -895,6 +896,7 @@ describe('MonitorSupervisor game-relative runtime', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.alloc(10),
     }
     test.ocr.process.mockResolvedValue(
@@ -1193,6 +1195,7 @@ describe('MonitorSupervisor concurrency', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.from('private'),
     }
     test.listener()?.onTriggered(battleStart(action.timestamp))
@@ -1326,6 +1329,7 @@ describe('MonitorSupervisor concurrency', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.from('private'),
     })
     await vi.waitFor(() => expect(observed).toHaveBeenCalledTimes(1))
@@ -1389,6 +1393,7 @@ describe('MonitorSupervisor concurrency', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.from('private nickname'),
     }
     test.ocr.process.mockResolvedValue({
@@ -1898,6 +1903,7 @@ describe('MonitorSupervisor M1 recovery, attempts and sessions', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image,
     }
     const firstResult = MonitorResultSchema.parse({
@@ -1968,6 +1974,7 @@ describe('MonitorSupervisor M1 recovery, attempts and sessions', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.from('private'),
     })
     await Promise.resolve()
@@ -1993,6 +2000,7 @@ describe('MonitorSupervisor M1 recovery, attempts and sessions', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.from('private'),
     })
     await Promise.resolve()
@@ -2232,6 +2240,7 @@ describe('review regression monitor ownership and persistence', () => {
       width: 10,
       height: 10,
       zone: 'nickname' as const,
+      medals: true,
       image: Buffer.from('crop'),
     }
     test.listener()?.onTriggered(battleStart(action.timestamp, action.triggerId))
@@ -2333,11 +2342,13 @@ describe('second zone for modes without a clan on the VS screen', () => {
     width: 10,
     height: 10,
     zone: 'nickname' as const,
+    medals: true,
     image: Buffer.from('vs nickname'),
   }
   const battle = {
     ...vs,
     zone: 'battle' as const,
+    medals: false,
     image: Buffer.from('nickname and clan'),
   }
 
@@ -2389,7 +2400,24 @@ describe('second zone for modes without a clan on the VS screen', () => {
     await test.supervisor.stop()
   })
 
-  it('keeps the VS capture for Path of Legends and ignores the battle zone', async () => {
+  it('waits for the battle-screen zone in «Авто» when the VS shows no medals', async () => {
+    const test = harness()
+    test.ocr.process.mockResolvedValue(notFound(vs.timestamp, 'pol'))
+    await test.supervisor.start()
+    test.listener()?.onTriggered(battleStart(vs.timestamp, vs.triggerId))
+    test.listener()?.onAction({ ...vs, medals: false })
+    await settle()
+    expect(test.ocr.process).not.toHaveBeenCalled()
+    test.listener()?.onAction(battle)
+    await vi.waitFor(() => expect(test.ocr.process).toHaveBeenCalledOnce())
+    expect(test.ocr.process.mock.calls[0]?.[0]).toMatchObject({
+      image: battle.image,
+      deckMode: 'pol',
+    })
+    await test.supervisor.stop()
+  })
+
+  it('searches the VS capture at once in «Авто» when it shows medals', async () => {
     const test = harness()
     test.ocr.process.mockResolvedValue(notFound(vs.timestamp, 'pol'))
     await test.supervisor.start()

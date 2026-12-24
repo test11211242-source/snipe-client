@@ -35,6 +35,11 @@ templates are forwarded only to main. The worker validates profiles, ratios,
 fixed trigger thresholds, and image limits before constructing the isolated Windows backend,
 uses `start_free_threaded`, and emits `ready` only after its first valid frame.
 
+Every VS fire sends two `action` images: `zone: nickname` at once and `zone: battle` (nickname and
+clan at the top-left, the saved zone taken 1.9 times taller) 2.5–6 s later. `medals` on the first one
+says that the Ultimate Champion medal is on it (`rank_line.medal_in_zone`, shape only, any zone shape):
+in «Авто» main then searches it at once, otherwise it searches the battle zone, one request per battle.
+
 ## M9 geometry, runtime and offline replay
 
 `geometry/` implements game-border peeling, temporally static chrome trimming,

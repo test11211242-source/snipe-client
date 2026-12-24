@@ -19,7 +19,7 @@ from layout_learning import LayoutLearning
 from geometry.aspect import aspect_gap
 from geometry.game_rect import pixel_rect
 from geometry.vs_orient_trigger import ORIENT_T, OrientationTrigger
-from geometry.rank_line import RankTemplates, check_rank
+from geometry.rank_line import RankTemplates, check_rank, medal_in_zone
 from geometry.zones import Badge, layout_kind
 from prediction_values import RANK_UNKNOWN
 from result_reader import ResultReader
@@ -28,11 +28,14 @@ from trigger_matching import create_orb, create_orb_matcher, score_orb_alignment
 NORMALIZED_SIZE = 128
 # `triggered` rank fields when the check does not run (spectate, full-frame).
 NO_RANK = {"rank": RANK_UNKNOWN, "rankEvidence": None}
-# Second zone (owner, 26.10.2026): challenge and tournament VS screens show no clan, the
+# Second zone (owner, 26.10.2026): only medals on the VS screen name the opponent surely, the
 # battle screen shows nickname and clan at the top-left about 2.5 s after the VS fire.
 # It is taken on the first frame after that without the VS; none after the deadline.
 BATTLE_CAPTURE_DELAY = 2.5
 BATTLE_CAPTURE_DEADLINE = 6.0
+# The saved zone is taken this much taller: on tall phones the panel sits lower, under a black
+# strip, and the clan line was cut off in 291 of one user's 310 scans (24.12.2026).
+BATTLE_ZONE_GROWTH = 1.9
 # stderr code when a C3 asset cannot be loaded (opponent search goes on).
 C3_ASSET_FAILED = "PREDICTION_ASSET_UNAVAILABLE"
 
@@ -566,14 +569,15 @@ class TriggerEngine:
         self.geometry = None
         self.learner = None
         self.matchers = {}
-        # Predictions (C3), game-relative only: own-battle VS rank lines and
-        # the result screen; None when off (full frame, or an asset failed).
+        # The medal check of every VS capture; predictions (C3), game-relative only: own-battle
+        # VS rank lines and the result screen. None when an asset failed.
         self.rank_templates: RankTemplates | None = None
         self.result_reader: ResultReader | None = None
         if self.kind == "full_frame":
             self.profile = TriggerProfile(self.primary["triggerProfile"])
             self.trigger_ratio = self.primary["regions"]["trigger"]
             self.data_ratio = self.primary["regions"]["nicknameRegion"]
+            self.rank_templates = _load_c3(RankTemplates.load)
         else:
             layouts = list(self.primary["layouts"])
             self.geometry = GameGeometry(layouts)
@@ -591,6 +595,8 @@ class TriggerEngine:
         self.triggered = False
         self.triggered_kind: str | None = None
         self.triggered_rank: dict[str, Any] = NO_RANK
+        # Medals on the last VS capture: its search needs no clan. False when in doubt.
+        self.medals = False
         self.prediction_report: dict[str, Any] | None = None
         self.last_match: MatchResult | None = None
         self.battle_capture_at: float | None = None
@@ -632,7 +638,16 @@ class TriggerEngine:
         self.triggered = True
         self.battle_capture_at = now
         data_rect = ratio_rect(self.data_ratio, frame_width, frame_height)
-        return encode_action_png(crop(bgr, data_rect), self.limits)
+        return self._vs_capture(crop(bgr, data_rect))
+
+    def _vs_capture(self, zone) -> tuple[bytes, int, int]:
+        self.medals = False
+        if self.rank_templates is not None:
+            try:
+                self.medals = medal_in_zone(zone, self.rank_templates)
+            except Exception:  # the search then waits for the battle screen
+                pass
+        return encode_action_png(zone, self.limits)
 
     def _matcher(self, layout):
         layout_id = layout["layoutId"]
@@ -778,7 +793,7 @@ class TriggerEngine:
                     if fired:
                         self.battle_capture_at = now
                         data_rect = ratio_rect(layout["regions"]["nicknameRegion"], confirmation.shape[1], confirmation.shape[0], confirmation_rect)
-                        return encode_action_png(crop(confirmation, data_rect), self.limits)
+                        return self._vs_capture(crop(confirmation, data_rect))
                     return None
             elif self.geometry.state == "aspect_mismatch":
                 self.learner.buffer(bgr, now, self.geometry)
@@ -812,7 +827,7 @@ class TriggerEngine:
         self.battle_capture_at = now
         self._own_battle(bgr, rect, layout, now)
         data_rect = ratio_rect(layout["regions"]["nicknameRegion"], bgr.shape[1], bgr.shape[0], rect)
-        return encode_action_png(crop(bgr, data_rect), self.limits)
+        return self._vs_capture(crop(bgr, data_rect))
 
     def take_events(self):
         events, self.events = self.events, []
@@ -831,6 +846,7 @@ class TriggerEngine:
             return
         self.battle_capture_at = None
         try:
+            region = {**region, "height": min(1.0 - region["y"], region["height"] * BATTLE_ZONE_GROWTH)}
             zone = ratio_rect(region, bgr.shape[1], bgr.shape[0], parent)
             self.battle_capture = encode_action_png(crop(bgr, zone), self.limits)
         except Exception:  # the VS capture stays the search's fallback

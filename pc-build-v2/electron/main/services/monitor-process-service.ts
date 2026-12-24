@@ -89,6 +89,8 @@ export interface MonitorAction {
   triggerId?: string
   /** nickname: the VS capture; battle: the second zone after it, same trigger. */
   zone: 'nickname' | 'battle'
+  /** The VS capture shows medals: its search does not wait for the clan. */
+  medals: boolean
   width: number
   height: number
   image: Buffer
@@ -554,6 +556,7 @@ export class MonitorProcessService {
         timestamp: event.payload.timestamp,
         triggerId: event.payload.triggerId,
         zone: event.payload.zone,
+        medals: event.payload.medals,
         width: event.payload.width,
         height: event.payload.height,
         image,

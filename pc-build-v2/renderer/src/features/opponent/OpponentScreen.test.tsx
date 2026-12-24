@@ -264,7 +264,7 @@ describe('opponent card: found', () => {
       monitor: running({ results: [found(1, { deckMode: 'pol' })] }),
     })
     await screen.findByRole('heading', { name: 'Игрок1' })
-    fireEvent.click(screen.getByRole('button', { name: 'Путь легенд' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Авто' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: /Турнир/ }))
     await waitFor(() =>
       expect(bridge.crTools.updateMonitorPreferences).toHaveBeenCalledWith({
@@ -278,7 +278,7 @@ describe('opponent card: found', () => {
         results: [found(1, { deckMode: 'pol' })],
       }),
     )
-    expect(await screen.findByText('Колоды: Путь легенд')).toBeVisible()
+    expect(await screen.findByText('Колоды: Авто')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Игрок1' })).toBeVisible()
   })
 
@@ -298,7 +298,7 @@ describe('opponent card: found', () => {
         },
       ],
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Путь легенд' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Авто' }))
     const item = await screen.findByRole('menuitem', { name: /Grand Challenge/ })
     expect(within(item).getByText('Новый')).toBeVisible()
     expect(within(item).getByText('До 12 побед · 3 поражения')).toBeVisible()
@@ -323,7 +323,7 @@ describe('opponent card: found', () => {
 
   it('offers a retry when the event list fails to load', async () => {
     await renderMain({ modeEvents: null })
-    fireEvent.click(await screen.findByRole('button', { name: 'Путь легенд' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Авто' }))
     expect(
       await screen.findByRole('menuitem', { name: /Не удалось загрузить ивенты/ }),
     ).toBeVisible()

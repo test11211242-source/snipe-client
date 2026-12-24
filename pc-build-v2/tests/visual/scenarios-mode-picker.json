@@ -46,9 +46,7 @@
         }
       ]
     },
-    "steps": [
-      "(async () => { window.__h.click('Путь легенд'); await window.__h.sleep(400) })()"
-    ]
+    "steps": ["(async () => { window.__h.click('Авто'); await window.__h.sleep(400) })()"]
   },
   {
     "name": "mode-picker-open-mini",
@@ -73,9 +71,7 @@
         }
       ]
     },
-    "steps": [
-      "(async () => { window.__h.click('Путь легенд'); await window.__h.sleep(400) })()"
-    ]
+    "steps": ["(async () => { window.__h.click('Авто'); await window.__h.sleep(400) })()"]
   },
   {
     "name": "mode-picker-event-wide",
@@ -135,8 +131,6 @@
       ],
       "modeEvents": null
     },
-    "steps": [
-      "(async () => { window.__h.click('Путь легенд'); await window.__h.sleep(400) })()"
-    ]
+    "steps": ["(async () => { window.__h.click('Авто'); await window.__h.sleep(400) })()"]
   }
 ]

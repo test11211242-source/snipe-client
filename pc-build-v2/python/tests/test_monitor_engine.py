@@ -49,7 +49,7 @@ def test_guarded_lifecycle(monkeypatch, stage, code):
             return None
         return SimpleNamespace(process=process, last_match=None, take_triggered=lambda: False,
                                take_events=lambda: [], take_prediction_result=lambda: None,
-                               take_battle_capture=lambda: None,
+                               take_battle_capture=lambda: None, medals=False,
                                finish_prediction=lambda _now: None)
 
 
@@ -128,6 +128,7 @@ def test_diagnostics_are_written_only_when_the_match_state_changes(monkeypatch):
         state.take_prediction_result = lambda: None
         state.finish_prediction = lambda _now: None
         state.take_battle_capture = lambda: None
+        state.medals = False
         return state
 
     class Backend:
@@ -179,7 +180,7 @@ def test_minimised_window_pauses_analysis_and_reports_both_transitions(monkeypat
             return None
         return SimpleNamespace(process=process, last_match=None, take_triggered=lambda: False,
                                take_events=lambda: [], take_prediction_result=lambda: None,
-                               take_battle_capture=lambda: None,
+                               take_battle_capture=lambda: None, medals=False,
                                finish_prediction=lambda _now: None)
 
     class Backend:
@@ -251,7 +252,7 @@ def test_primary_trigger_emits_identity_kind_and_rank(monkeypatch, kind):
         process=lambda _frame, _now: (image, 2, 2), last_match=None,
         take_triggered=lambda: True, triggered_kind=kind, triggered_rank=RANKS[kind], take_events=lambda: [],
         take_prediction_result=lambda: None, finish_prediction=lambda _now: None,
-        take_battle_capture=lambda: None,
+        take_battle_capture=lambda: None, medals=False,
     )
     initialized = []
 
@@ -340,7 +341,7 @@ def test_second_zone_joins_its_vs_action():
     engine = SimpleNamespace(
         process=lambda _frame, _now: script.pop(0), last_match=None,
         take_triggered=lambda: False, triggered_kind=None, take_events=lambda: [],
-        take_prediction_result=lambda: None, take_battle_capture=lambda: battles.pop(0),
+        take_prediction_result=lambda: None, take_battle_capture=lambda: battles.pop(0), medals=True,
     )
     frames = monitor.FrameEvents(engine)
     out = []
@@ -348,9 +349,9 @@ def test_second_zone_joins_its_vs_action():
                                                      "2026-10-26T10:00:03Z"], IDS)):
         out += frames.process(np.zeros((2, 2, 3), np.uint8), tick, stamp, trigger_id)
     actions = [payload for event_type, payload in out if event_type == "action"]
-    assert [(a["zone"], a["triggerId"], a["timestamp"], a["width"]) for a in actions] == [
-        ("nickname", IDS[0], "2026-10-26T10:00:00Z", 4),
-        ("battle", IDS[0], "2026-10-26T10:00:00Z", 6),
+    assert [(a["zone"], a["triggerId"], a["timestamp"], a["width"], a["medals"]) for a in actions] == [
+        ("nickname", IDS[0], "2026-10-26T10:00:00Z", 4, True),
+        ("battle", IDS[0], "2026-10-26T10:00:00Z", 6, False),
     ]
 
 
