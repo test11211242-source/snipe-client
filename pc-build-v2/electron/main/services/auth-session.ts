@@ -121,8 +121,9 @@ export class AuthSession {
   }
 
   private async runBootstrap(generation: number): Promise<AuthView> {
-    const identity = await this.prepareIdentity(generation)
-    if (identity === null) return this.#view
+    // Refresh sends only the saved token, and the server takes the device ID from it.
+    // Start the slow hardware query for a later sign-in without holding up the session.
+    void this.identity.getIdentity().catch(() => undefined)
     try {
       this.#refreshToken = await this.runSecretMutation(() =>
         this.secrets.loadRefreshToken(),
@@ -131,22 +132,21 @@ export class AuthSession {
       if (error instanceof ApplicationError && error.code === 'SECRET_CLEAR_FAILED') {
         try {
           await this.runSecretMutation(() => this.secrets.invalidateAndClear())
-          if (this.isCurrent(generation)) {
-            this.update({ state: 'UNAUTHENTICATED', user: null, error: null })
-          }
         } catch {
           if (this.isCurrent(generation)) this.fail(this.secretClearError())
+          return this.#view
         }
+      } else {
+        await this.runSecretMutation(() => this.secrets.invalidateAndClear()).catch(
+          () => undefined,
+        )
+        if (this.isCurrent(generation)) this.fail(errorFromUnknown(error))
         return this.#view
       }
-      await this.runSecretMutation(() => this.secrets.invalidateAndClear()).catch(
-        () => undefined,
-      )
-      if (this.isCurrent(generation)) this.fail(errorFromUnknown(error))
-      return this.#view
     }
     if (!this.isCurrent(generation)) return this.#view
     if (this.#refreshToken === null) {
+      if ((await this.prepareIdentity(generation)) === null) return this.#view
       this.update({ state: 'UNAUTHENTICATED', user: null, error: null })
       return this.#view
     }

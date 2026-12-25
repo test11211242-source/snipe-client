@@ -96,9 +96,10 @@ function session(
   secrets = store('refresh-1'),
   bootstrapTimeoutMs = 30_000,
   revoker?: AuthSessionRevoker,
+  collectDevice: () => Promise<DeviceRawData> = () => Promise.resolve(device),
 ): { auth: AuthSession; secrets: ReturnType<typeof store> } {
   const api = new ApiClient(createProductionServerConfig(), fetchImplementation, logger)
-  const identity = new DeviceIdentityService({ collect: () => Promise.resolve(device) })
+  const identity = new DeviceIdentityService({ collect: collectDevice })
   return {
     auth: new AuthSession(api, secrets, identity, revoker, bootstrapTimeoutMs),
     secrets,
@@ -629,4 +630,132 @@ describe('AuthSession', () => {
       ).toBe(true)
     },
   )
+
+  describe('while the hardware query is slow or broken', () => {
+    const deviceError = new ApplicationError(
+      'DEVICE_IDENTITY_UNAVAILABLE',
+      'hardware query failed',
+    )
+    const savedSessionFetch = () =>
+      vi.fn<typeof fetch>().mockImplementation((url) =>
+        Promise.resolve(
+          requestPath(url).endsWith('/me')
+            ? json(user)
+            : json({
+                tokens: { access_token: 'access', refresh_token: 'refresh-2' },
+                user,
+              }),
+        ),
+      )
+
+    it('restores a saved session without waiting and never sends the device ID', async () => {
+      const fetchMock = savedSessionFetch()
+      const collect = vi.fn(() => new Promise<DeviceRawData>(() => undefined))
+      const { auth } = session(fetchMock, store('refresh-1'), 30_000, undefined, collect)
+      await expect(auth.bootstrap()).resolves.toMatchObject({ state: 'AUTHENTICATED' })
+      expect(collect).toHaveBeenCalledOnce()
+      expect(requestBody(fetchMock.mock.calls[0])).toEqual({
+        refresh_token: 'refresh-1',
+      })
+    })
+
+    it('keeps the saved session when the query fails and reports it at the next login', async () => {
+      const unhandled = vi.fn()
+      process.on('unhandledRejection', unhandled)
+      try {
+        const fetchMock = savedSessionFetch()
+        const { auth } = session(fetchMock, store('refresh-1'), 30_000, undefined, () =>
+          Promise.reject(deviceError),
+        )
+        await expect(auth.bootstrap()).resolves.toMatchObject({
+          state: 'AUTHENTICATED',
+          error: null,
+        })
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(unhandled).not.toHaveBeenCalled()
+
+        await auth.logout()
+        const requests = fetchMock.mock.calls.length
+        const failed = {
+          state: 'ERROR',
+          error: { code: 'DEVICE_IDENTITY_UNAVAILABLE' },
+        }
+        await expect(
+          auth.login('operator@example.com', 'password123'),
+        ).resolves.toMatchObject(failed)
+        await expect(
+          auth.register(
+            'operator@example.com',
+            'operator',
+            'password123',
+            'test_key-123',
+          ),
+        ).resolves.toMatchObject(failed)
+        expect(fetchMock).toHaveBeenCalledTimes(requests)
+      } finally {
+        process.off('unhandledRejection', unhandled)
+      }
+    })
+
+    it.each(['no saved token', 'an unfinished logout'])(
+      'opens the login form only after the query with %s',
+      async (reason) => {
+        const secrets = store(null)
+        secrets.invalidated = reason === 'an unfinished logout'
+        let finishQuery: ((value: DeviceRawData) => void) | undefined
+        const { auth } = session(
+          savedSessionFetch(),
+          secrets,
+          30_000,
+          undefined,
+          () =>
+            new Promise((resolve) => {
+              finishQuery = resolve
+            }),
+        )
+        const bootstrap = auth.bootstrap()
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(auth.getView().state).toBe('BOOTSTRAPPING')
+        finishQuery?.(device)
+        await expect(bootstrap).resolves.toMatchObject({ state: 'UNAUTHENTICATED' })
+
+        const broken = session(savedSessionFetch(), store(null), 30_000, undefined, () =>
+          Promise.reject(deviceError),
+        ).auth
+        await expect(broken.bootstrap()).resolves.toMatchObject({
+          state: 'ERROR',
+          error: { code: 'DEVICE_IDENTITY_UNAVAILABLE' },
+        })
+      },
+    )
+
+    it('makes a login after an expired session wait for the same device ID', async () => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(json({ detail: 'expired' }, 401))
+        .mockResolvedValue(
+          json({ tokens: { access_token: 'access', refresh_token: 'refresh' }, user }),
+        )
+      let finishQuery: ((value: DeviceRawData) => void) | undefined
+      const collect = vi.fn(
+        () =>
+          new Promise<DeviceRawData>((resolve) => {
+            finishQuery = resolve
+          }),
+      )
+      const { auth } = session(fetchMock, store('refresh-1'), 30_000, undefined, collect)
+      await expect(auth.bootstrap()).resolves.toMatchObject({ state: 'UNAUTHENTICATED' })
+      const login = auth.login('operator@example.com', 'password123')
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(fetchMock).toHaveBeenCalledOnce()
+      finishQuery?.(device)
+      await expect(login).resolves.toMatchObject({ state: 'AUTHENTICATED' })
+      expect(collect).toHaveBeenCalledOnce()
+      expect(requestBody(fetchMock.mock.calls[1])['hwid']).toBe(
+        await new DeviceIdentityService({
+          collect: () => Promise.resolve(device),
+        }).getIdentity(),
+      )
+    })
+  })
 })
