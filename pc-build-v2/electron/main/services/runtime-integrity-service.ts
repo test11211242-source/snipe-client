@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { lstat, readFile, readdir } from 'node:fs/promises'
+import { lstat, open, readFile, readdir } from 'node:fs/promises'
 import { posix, resolve, win32 } from 'node:path'
 
 import { z } from 'zod'
@@ -11,6 +10,7 @@ const MAX_INVENTORY_BYTES = 2 * 1024 * 1024
 const MAX_ENTRIES = 20_000
 const MAX_FILE_BYTES = 512 * 1024 * 1024
 const MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
+const READ_BUFFER_BYTES = 256 * 1024
 
 const InventorySchema = z
   .object({
@@ -42,10 +42,19 @@ function validRelativePath(path: string): boolean {
   )
 }
 
-async function hashFile(path: string): Promise<string> {
+// A read stream per file keeps the main thread busy for seconds on 1900 files.
+async function hashFile(path: string, buffer: Buffer): Promise<string> {
   const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer)
-  return hash.digest('hex')
+  const file = await open(path)
+  try {
+    for (;;) {
+      const { bytesRead } = await file.read(buffer, 0, buffer.byteLength, null)
+      if (bytesRead === 0) return hash.digest('hex')
+      hash.update(buffer.subarray(0, bytesRead))
+    }
+  } finally {
+    await file.close()
+  }
 }
 
 async function listRuntimeFiles(root: string): Promise<Set<string>> {
@@ -128,6 +137,7 @@ export class RuntimeIntegrityService {
     let nextFile = 0
     const checks = await Promise.allSettled(
       Array.from({ length: 4 }, async () => {
+        const buffer = Buffer.allocUnsafeSlow(READ_BUFFER_BYTES)
         while (nextFile < parsed.files.length) {
           const file = parsed.files[nextFile++]
           if (file === undefined) return
@@ -136,7 +146,7 @@ export class RuntimeIntegrityService {
           if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== file.size) {
             throw new Error('Runtime file metadata does not match the inventory')
           }
-          if ((await hashFile(path)) !== file.sha256) {
+          if ((await hashFile(path, buffer)) !== file.sha256) {
             throw new Error('Runtime file hash does not match the inventory')
           }
         }

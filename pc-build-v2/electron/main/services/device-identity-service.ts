@@ -46,8 +46,9 @@ export interface DeviceSystemProvider {
   networkInterfaces: () => NodeJS.Dict<NetworkInterfaceInfo[]>
 }
 
+// Reading every Win32_Processor property takes about a second longer.
 const CIM_SCRIPT = [
-  '$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1',
+  '$cpu = Get-CimInstance Win32_Processor -Property ProcessorId,Name | Select-Object -First 1',
   '$board = Get-CimInstance Win32_BaseBoard | Select-Object -First 1',
   '$disks = @(Get-CimInstance Win32_DiskDrive | ForEach-Object { [string]$_.SerialNumber })',
   '@{ cpuProcessorId = [string]$cpu.ProcessorId; cpuModel = [string]$cpu.Name; motherboardSerial = [string]$board.SerialNumber; diskSerials = $disks } | ConvertTo-Json -Compress',
