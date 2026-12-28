@@ -300,12 +300,12 @@ class TokenManager {
         try {
             if (window.electronAPI && window.electronAPI.store) {
                 const result = await window.electronAPI.store.getServerUrl();
-                return result || 'https://api.artcsworld.xyz';
+                return result || 'https://api.crtools.xyz';
             }
         } catch (error) {
             console.error('❌ [TokenManager] Ошибка получения URL сервера:', error);
         }
-        return 'https://api.artcsworld.xyz';
+        return 'https://api.crtools.xyz';
     }
 
     /**

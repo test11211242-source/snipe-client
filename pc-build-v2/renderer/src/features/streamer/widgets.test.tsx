@@ -26,7 +26,7 @@ describe('OBS widgets: preview frame', () => {
     mountStream(WIDGETS)
     const frame = await screen.findByTitle('Предпросмотр: Карточка соперника')
     const url = new URL(frame.getAttribute('src') ?? '')
-    expect(url.origin).toBe('https://api.artcsworld.xyz')
+    expect(url.origin).toBe('https://api.crtools.xyz')
     expect(url.pathname).toBe('/opponent-widget')
     expect(url.searchParams.get('mock')).toBe('1')
     expect([...url.searchParams.keys()]).not.toContain('key')
@@ -89,7 +89,9 @@ describe('OBS widgets: links', () => {
   it('copies through the command, never exposing the URL to the page', async () => {
     const world = mountStream(WIDGETS)
     expect(
-      await screen.findByText(/artcsworld\.xyz\/opponent-widget\?key=••••/),
+      await screen.findByText('crtools.xyz/opponent-widget?key=••••', {
+        exact: false,
+      }),
     ).toBeVisible()
     fireEvent.click(
       screen.getByRole('button', { name: 'Скопировать ссылку: Карточка соперника' }),

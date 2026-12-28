@@ -58,7 +58,7 @@ describe('WebSocketSession', () => {
   it('becomes READY only after the validated ack and ignores stale sockets', async () => {
     const sockets: FakeSocket[] = []
     const session = new WebSocketSession(
-      'wss://api.artcsworld.xyz/ws',
+      'wss://api.crtools.xyz/ws',
       { getAccessToken: () => Promise.resolve('token') },
       logger,
       () => {
@@ -96,7 +96,7 @@ describe('WebSocketSession', () => {
   it('closes its socket on auth and pong timeouts and emits JSON heartbeat', async () => {
     const socket = new FakeSocket()
     const session = new WebSocketSession(
-      'wss://api.artcsworld.xyz/ws',
+      'wss://api.crtools.xyz/ws',
       { getAccessToken: () => Promise.resolve('token') },
       logger,
       () => socket,
@@ -118,7 +118,7 @@ describe('WebSocketSession', () => {
   it('closes a transport that never opens', async () => {
     const socket = new FakeSocket()
     const session = new WebSocketSession(
-      'wss://api.artcsworld.xyz/ws',
+      'wss://api.crtools.xyz/ws',
       { getAccessToken: () => Promise.resolve('token') },
       logger,
       () => socket,
@@ -138,7 +138,7 @@ describe('WebSocketSession', () => {
       .fn<(force?: boolean) => Promise<string | null>>()
       .mockResolvedValue('token')
     const session = new WebSocketSession(
-      'wss://api.artcsworld.xyz/ws',
+      'wss://api.crtools.xyz/ws',
       { getAccessToken },
       logger,
       () => {
@@ -170,7 +170,7 @@ describe('WebSocketSession', () => {
   it('uses bounded full-jitter reconnect backoff', async () => {
     const sockets: FakeSocket[] = []
     const session = new WebSocketSession(
-      'wss://api.artcsworld.xyz/ws',
+      'wss://api.crtools.xyz/ws',
       { getAccessToken: () => Promise.resolve('token') },
       logger,
       () => {
@@ -195,7 +195,7 @@ describe('WebSocketSession', () => {
   it('strictly recognizes bounded reprocessed events and isolates listeners', async () => {
     const socket = new FakeSocket()
     const session = new WebSocketSession(
-      'wss://api.artcsworld.xyz/ws',
+      'wss://api.crtools.xyz/ws',
       { getAccessToken: () => Promise.resolve('token') },
       logger,
       () => socket,

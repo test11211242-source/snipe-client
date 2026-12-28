@@ -67,7 +67,7 @@
     },
     "publish": {
       "provider": "generic",
-      "url": "https://updates.artcsworld.xyz/api/app"
+      "url": "https://updates.crtools.xyz/api/app"
     }
   }
 }

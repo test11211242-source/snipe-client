@@ -307,7 +307,7 @@ echo -e "${GREEN}║         🎉 ПУБЛИКАЦИЯ ЗАВЕРШЕНА! 🎉 
 echo -e "${GREEN}╚════════════════════════════════════════════╝${NC}"
 echo ""
 echo -e "${BLUE}Версия: ${GREEN}$NEW_VERSION${NC}"
-echo -e "${BLUE}URL обновления: ${NC}https://updates.artcsworld.xyz/api/app/latest.yml"
+echo -e "${BLUE}URL обновления: ${NC}https://updates.crtools.xyz/api/app/latest.yml"
 echo ""
 echo -e "${YELLOW}Клиенты получат обновление автоматически!${NC}"
 echo ""

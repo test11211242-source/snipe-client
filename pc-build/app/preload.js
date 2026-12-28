@@ -125,7 +125,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     delete: (key) => ipcRenderer.invoke('store:delete', key),
     setTokens: (tokens) => ipcRenderer.invoke('store:set', 'tokens', tokens),
     clearTokens: () => ipcRenderer.invoke('store:delete', 'tokens'),
-    getServerUrl: () => ipcRenderer.invoke('store:get', 'serverUrl', 'https://api.artcsworld.xyz')
+    getServerUrl: () => ipcRenderer.invoke('store:get', 'serverUrl', 'https://api.crtools.xyz')
   },
   
   // 🪟 Работа с окнами

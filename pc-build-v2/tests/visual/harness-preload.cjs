@@ -1075,9 +1075,9 @@ const sview = {
     urlsAvailable: { stats: sx.urls !== false, opponent: sx.urls !== false },
     maskedUrls: {
       stats:
-        sx.urls === false ? null : 'api.artcsworld.xyz/streamer-stats-widget?key=••••••',
+        sx.urls === false ? null : 'api.crtools.xyz/streamer-stats-widget?key=••••••',
       opponent:
-        sx.urls === false ? null : 'api.artcsworld.xyz/opponent-widget?key=••••••',
+        sx.urls === false ? null : 'api.crtools.xyz/opponent-widget?key=••••••',
     },
     recommendedSizes: { stats: '480x64', opponent: '560x380' },
   },

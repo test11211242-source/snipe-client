@@ -23,7 +23,7 @@ function payload(version = '1.2.3'): UpdateManifestPayload {
       fileName: `CR_Tools_V2_Setup_${version}.exe`,
       size: 3,
       sha512: Buffer.alloc(64, 1).toString('base64'),
-      url: `https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_${version}.exe`,
+      url: `https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_${version}.exe`,
     },
   }
 }
@@ -46,7 +46,7 @@ function bytes(value: unknown): Uint8Array {
 describe('update manifest verification', () => {
   it('uses one deterministic fixed-order canonical payload serialization', () => {
     expect(canonicalizeUpdatePayload(payload())).toBe(
-      '{"schemaVersion":1,"channel":"stable","version":"1.2.3","publishedAt":"2026-07-12T12:00:00.000Z","critical":false,"notes":["Bounded release note"],"artifact":{"fileName":"CR_Tools_V2_Setup_1.2.3.exe","size":3,"sha512":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ==","url":"https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_1.2.3.exe"}}',
+      '{"schemaVersion":1,"channel":"stable","version":"1.2.3","publishedAt":"2026-07-12T12:00:00.000Z","critical":false,"notes":["Bounded release note"],"artifact":{"fileName":"CR_Tools_V2_Setup_1.2.3.exe","size":3,"sha512":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ==","url":"https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_1.2.3.exe"}}',
     )
   })
 
@@ -91,9 +91,9 @@ describe('update manifest verification', () => {
   it('rejects signed artifact URLs outside the exact origin, path, and filename', () => {
     for (const url of [
       'https://evil.example/downloads/v2/CR_Tools_V2_Setup_1.2.3.exe',
-      'https://updates.artcsworld.xyz/other/CR_Tools_V2_Setup_1.2.3.exe',
-      'https://updates.artcsworld.xyz/downloads/v2/other.exe',
-      'https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_1.2.3.exe?token=x',
+      'https://updates.crtools.xyz/other/CR_Tools_V2_Setup_1.2.3.exe',
+      'https://updates.crtools.xyz/downloads/v2/other.exe',
+      'https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_1.2.3.exe?token=x',
     ]) {
       const value = payload()
       value.artifact.url = url

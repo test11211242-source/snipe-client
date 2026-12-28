@@ -46,7 +46,7 @@ function signedManifest(
       fileName: `CR_Tools_V2_Setup_${version}.exe`,
       size: artifact.byteLength,
       sha512: createHash('sha512').update(artifact).digest('base64'),
-      url: `https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_${version}.exe`,
+      url: `https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_${version}.exe`,
       ...overrides,
     },
   }
@@ -198,7 +198,7 @@ describe('UpdateService', () => {
   it('rejects malicious redirect origin and path', async () => {
     for (const location of [
       'https://evil.example/downloads/v2/manifest.json',
-      'https://updates.artcsworld.xyz/not-v2/manifest.json',
+      'https://updates.crtools.xyz/not-v2/manifest.json',
     ]) {
       const updater = await service(
         vi

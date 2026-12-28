@@ -1,7 +1,8 @@
+import { API_ORIGIN } from '../../../../shared/domains'
 import type { OverlaySettings, OverlayUrlKind } from '../../../../shared/models/streamer'
 
 /** The public, token-free preview origin (also the only `frame-src` of the main window). */
-export const WIDGET_ORIGIN = 'https://api.artcsworld.xyz'
+export const WIDGET_ORIGIN = API_ORIGIN
 
 /** Token-free preview of a widget with the current look; test data, never the OBS key. */
 export function widgetPreviewUrl(

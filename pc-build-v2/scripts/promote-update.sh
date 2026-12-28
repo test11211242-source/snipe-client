@@ -134,7 +134,7 @@ file_name = artifact['fileName']
 expected_name = f'CR_Tools_V2_Setup_{version}.exe'
 if file_name != expected_name:
     raise SystemExit('Manifest artifact name is invalid')
-if artifact['url'] != f'https://updates.artcsworld.xyz/downloads/v2/{expected_name}':
+if artifact['url'] != f'https://updates.crtools.xyz/downloads/v2/{expected_name}':
     raise SystemExit('Manifest artifact URL is invalid')
 size = artifact['size']
 if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 500 * 1024 * 1024:

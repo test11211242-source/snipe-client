@@ -3364,7 +3364,7 @@
             let openUrl = updateInfo.downloadUrl;
             if (!openUrl) {
                 // Пытаемся создать URL из доступных данных
-                const serverUrl = 'https://api.artcsworld.xyz';
+                const serverUrl = 'https://api.crtools.xyz';
                 if (updateInfo.latestVersion) {
                     openUrl = `${serverUrl}/api/app/download/${updateInfo.latestVersion}/installer`;
                 } else {
@@ -3372,7 +3372,7 @@
                 }
             } else if (openUrl.startsWith('/')) {
                 // ИСПРАВЛЕНИЕ: Если URL начинается с /, добавляем serverUrl
-                const serverUrl = 'https://api.artcsworld.xyz';
+                const serverUrl = 'https://api.crtools.xyz';
                 openUrl = serverUrl + openUrl;
             }
             
@@ -3466,13 +3466,13 @@
                         url = currentUpdateInfo.downloadUrl;
                         // ИСПРАВЛЕНИЕ: Проверяем что URL полный
                         if (url.startsWith('/')) {
-                            const serverUrl = 'https://api.artcsworld.xyz';
+                            const serverUrl = 'https://api.crtools.xyz';
                             url = serverUrl + url;
                         }
                         console.log('🔄 Используем downloadUrl из currentUpdateInfo:', url);
                     } else {
                         // Пытаемся построить URL вручную
-                        const serverUrl = 'https://api.artcsworld.xyz'; // Фолбэк URL
+                        const serverUrl = 'https://api.crtools.xyz'; // Фолбэк URL
                         url = `${serverUrl}/admin`;
                         console.log('🔄 Используем фолбэк URL:', url);
                     }
@@ -3601,7 +3601,7 @@
             // Определяем URL для открытия
             let browserUrl = updateInfo.downloadUrl;
             if (!browserUrl) {
-                const serverUrl = 'https://api.artcsworld.xyz';
+                const serverUrl = 'https://api.crtools.xyz';
                 if (updateInfo.latestVersion) {
                     browserUrl = `${serverUrl}/api/app/download/${updateInfo.latestVersion}/installer`;
                 } else {
@@ -3609,7 +3609,7 @@
                 }
             } else if (browserUrl.startsWith('/')) {
                 // ИСПРАВЛЕНИЕ: Если URL начинается с /, добавляем serverUrl
-                const serverUrl = 'https://api.artcsworld.xyz';
+                const serverUrl = 'https://api.crtools.xyz';
                 browserUrl = serverUrl + browserUrl;
             }
             

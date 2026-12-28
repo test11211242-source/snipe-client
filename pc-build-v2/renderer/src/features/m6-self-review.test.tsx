@@ -246,7 +246,7 @@ describe('M6 self-review regressions', () => {
     render(
       <WidgetPreview
         title="Предпросмотр"
-        url="https://api.artcsworld.xyz/opponent-widget?mock=1"
+        url="https://api.crtools.xyz/opponent-widget?mock=1"
         width={360}
         height={240}
         dimmed={false}

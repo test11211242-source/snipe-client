@@ -94,9 +94,9 @@ function harness(
           success: true,
           settings: {},
           opponent_widget_page_url:
-            'https://api.artcsworld.xyz/opponent-widget?token=private-token',
+            'https://api.crtools.xyz/opponent-widget?token=private-token',
           streamer_stats_widget_page_url:
-            'https://api.artcsworld.xyz/streamer-stats-widget?token=private-token',
+            'https://api.crtools.xyz/streamer-stats-widget?token=private-token',
         },
       }
     },
@@ -606,7 +606,7 @@ describe('StreamerService', () => {
     expect(JSON.stringify(view)).not.toContain('token=private-token')
     test.service.copyOverlayUrl('opponent')
     expect(test.clipboard.writeText).toHaveBeenCalledWith(
-      'https://api.artcsworld.xyz/opponent-widget?token=private-token',
+      'https://api.crtools.xyz/opponent-widget?token=private-token',
     )
   })
 

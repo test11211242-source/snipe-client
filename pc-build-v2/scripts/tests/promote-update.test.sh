@@ -40,7 +40,7 @@ manifest = {
         'fileName': name,
         'size': len(content),
         'sha512': base64.b64encode(hashlib.sha512(content).digest()).decode('ascii'),
-        'url': f'https://updates.artcsworld.xyz/downloads/v2/{name}',
+        'url': f'https://updates.crtools.xyz/downloads/v2/{name}',
     },
     'signature': base64.b64encode(bytes(64)).decode('ascii'),
 }

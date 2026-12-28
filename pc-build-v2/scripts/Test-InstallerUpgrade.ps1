@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $BaseVersion = '0.1.18'
-$BaseInstallerUrl = 'https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_0.1.18.exe'
+$BaseInstallerUrl = 'https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_0.1.18.exe'
 $BaseInstallerSha512 = 'D2A2D50B7C2AADA8D9DDD47E23520D2D49516B534D471C4C2237445EEB9495664DAA1C4BE68F3150E34C098632304DE09D7AC2308CF3EA608ED43603D7D37BC4'
 $BaseInstallerSize = 159201176
 

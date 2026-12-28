@@ -144,8 +144,8 @@ export function streamerViewFixture(): StreamerView {
       },
       urlsAvailable: { stats: true, opponent: true },
       maskedUrls: {
-        stats: 'api.artcsworld.xyz/streamer-stats-widget?key=••••',
-        opponent: 'api.artcsworld.xyz/opponent-widget?key=••••',
+        stats: 'api.crtools.xyz/streamer-stats-widget?key=••••',
+        opponent: 'api.crtools.xyz/opponent-widget?key=••••',
       },
       recommendedSizes: { stats: '480x64', opponent: '560x380' },
     },

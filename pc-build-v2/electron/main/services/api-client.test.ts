@@ -50,7 +50,7 @@ describe('ApiClient', () => {
 
     expect(result).toMatchObject({ ok: true, data: { ok: true } })
     const call = fetchMock.mock.calls[0]
-    expect(call?.[0]).toBe('https://api.artcsworld.xyz/api/auth/me')
+    expect(call?.[0]).toBe('https://api.crtools.xyz/api/auth/me')
     expect(new Headers(call?.[1]?.headers).get('Authorization')).toBe(
       'Bearer top-secret-token',
     )
@@ -207,7 +207,7 @@ describe('ApiClient', () => {
     ).resolves.toMatchObject({ ok: true })
     expect(auth.getAccessToken).toHaveBeenCalledTimes(3)
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      'https://api.artcsworld.xyz/api/test?limit=2',
+      'https://api.crtools.xyz/api/test?limit=2',
     )
     expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('Authorization')).toBe(
       'Bearer new',

@@ -138,8 +138,8 @@ describe('ImageAssetService', () => {
     const cacheDirectory = await mkdtemp(join(tmpdir(), 'cr-tools-card-cache-'))
     const persistence = {
       cacheDirectory,
-      versionUrl: 'https://api.artcsworld.xyz/api/cards/version',
-      manifestUrl: 'https://api.artcsworld.xyz/api/cards/manifest',
+      versionUrl: 'https://api.crtools.xyz/api/cards/version',
+      manifestUrl: 'https://api.crtools.xyz/api/cards/manifest',
     }
     const retained = {
       getRetainedResult: () =>
@@ -177,8 +177,8 @@ describe('ImageAssetService', () => {
     }
     const persistence = {
       cacheDirectory,
-      versionUrl: 'https://api.artcsworld.xyz/api/cards/version',
-      manifestUrl: 'https://api.artcsworld.xyz/api/cards/manifest',
+      versionUrl: 'https://api.crtools.xyz/api/cards/version',
+      manifestUrl: 'https://api.crtools.xyz/api/cards/manifest',
     }
     const fetchImplementation = vi.fn<typeof fetch>((input) => {
       const url =
@@ -364,7 +364,7 @@ it('recovers the exact missing evolution from the fixed app endpoint and caches 
   const first = await service.getCardAsset(request)
   expect(first.kind).not.toBe('unavailable')
   expect(fetcher.mock.calls[1]?.[0]).toEqual(
-    new URL('https://api.artcsworld.xyz/api/cards/fallback' + path),
+    new URL('https://api.crtools.xyz/api/cards/fallback' + path),
   )
   expect(await service.getCardAsset(request)).toEqual(first)
   expect(fetcher).toHaveBeenCalledTimes(2)

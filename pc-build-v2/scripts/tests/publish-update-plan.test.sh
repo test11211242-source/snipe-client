@@ -9,7 +9,7 @@ WORKFLOW="$SCRIPT_DIR/../../../.github/workflows/pc-build-v2-release.yml"
 
 deploy_condition="inputs.deploy == true && github.ref == 'refs/heads/main'"
 deploy_condition_count=0
-stable_update_root="/home/ubuntu/snipe-shared/data/updates/downloads/v2"
+stable_update_root="/var/lib/crtools-updates/downloads/v2"
 stable_update_root_count=0
 while IFS= read -r line; do
   [[ "$line" != *"inputs.deploy == 'true'"* ]]

@@ -19,7 +19,7 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_BASE = "https://updates.artcsworld.xyz/downloads/v2"
+PUBLIC_BASE = "https://updates.crtools.xyz/downloads/v2"
 PUBLIC_HEADERS = {"User-Agent": "CRToolsPublisher/1.0", "Cache-Control": "no-cache"}
 WORKFLOW = "pc-build-v2-local-publish.yml"
 SEMVER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")

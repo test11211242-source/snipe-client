@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { API_ORIGIN } from '../../../shared/domains'
 import {
   CardAssetRequestSchema,
   CardAssetResultSchema,
@@ -352,9 +353,7 @@ export class ImageAssetService {
         )
       ) {
         await response.body?.cancel().catch(() => undefined)
-        backup = new URL(
-          'https://api.artcsworld.xyz/api/cards/fallback' + initialUrl.pathname,
-        )
+        backup = new URL(`${API_ORIGIN}/api/cards/fallback${initialUrl.pathname}`)
         response = await this.fetchImplementation(backup, {
           method: 'GET',
           redirect: 'error',

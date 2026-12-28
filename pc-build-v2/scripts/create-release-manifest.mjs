@@ -5,7 +5,7 @@ import { basename, resolve } from 'node:path'
 import { canonicalizeUpdatePayload } from '../shared/update-manifest.mjs'
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
-const ORIGIN = 'https://updates.artcsworld.xyz'
+const ORIGIN = 'https://updates.crtools.xyz'
 const PREFIX = '/downloads/v2/'
 const MAX_ARTIFACT_BYTES = 500 * 1024 * 1024
 const ALLOWED_ARGUMENTS = new Set([

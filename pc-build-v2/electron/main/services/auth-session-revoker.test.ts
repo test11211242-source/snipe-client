@@ -22,7 +22,7 @@ describe('ApiAuthSessionRevoker', () => {
     await expect(revoker.revoke(token)).resolves.toBeUndefined()
     expect(fetchImplementation).toHaveBeenCalledOnce()
     const [url, init] = fetchImplementation.mock.calls[0] ?? []
-    expect(url).toBe('https://api.artcsworld.xyz/api/auth/logout')
+    expect(url).toBe('https://api.crtools.xyz/api/auth/logout')
     expect(init?.method).toBe('POST')
     expect(init?.body).toBe(JSON.stringify({ refresh_token: token }))
     expect(new Headers(init?.headers).has('Authorization')).toBe(false)

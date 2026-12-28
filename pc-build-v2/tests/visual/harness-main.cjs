@@ -34,7 +34,7 @@ function widgetStub(url) {
 
 app.whenReady().then(async () => {
   protocol.handle('https', (request) => {
-    if (!request.url.startsWith('https://api.artcsworld.xyz/'))
+    if (!request.url.startsWith('https://api.crtools.xyz/'))
       return new Response('', { status: 404 })
     if (current.frame === 'hang') return new Promise(() => undefined)
     return new Response(widgetStub(request.url), {

@@ -1,3 +1,4 @@
+import { API_HOST } from '../../../shared/domains'
 import type {
   OverlaySettings,
   StreamTitleSettings,
@@ -197,7 +198,7 @@ function obsPageUrl(value: unknown, pathname: string): string | null {
     const keys = [...url.searchParams.keys()]
     const token = url.searchParams.get('token')
     return url.protocol === 'https:' &&
-      url.hostname === 'api.artcsworld.xyz' &&
+      url.hostname === API_HOST &&
       url.port === '' &&
       url.username === '' &&
       url.password === '' &&

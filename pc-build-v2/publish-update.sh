@@ -136,7 +136,7 @@ semver_compare() {
 published_manifest="$TMP_DIR/published-manifest.json"
 published_status="$(curl --silent --show-error --proto '=https' --tlsv1.2 \
   --output "$published_manifest" --write-out '%{http_code}' \
-  'https://updates.artcsworld.xyz/downloads/v2/manifest.json')" ||
+  'https://updates.crtools.xyz/downloads/v2/manifest.json')" ||
   die 'The production update manifest could not be checked.'
 PUBLISHED_VERSION=''
 if [[ "$published_status" == 200 ]]; then
@@ -665,7 +665,7 @@ if (( ${#inventory_matches[@]} == 1 )); then
 fi
 if [[ "$MODE" == release ]]; then
   curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
-    'https://updates.artcsworld.xyz/downloads/v2/manifest.json' \
+    'https://updates.crtools.xyz/downloads/v2/manifest.json' \
     --output "$destination/manifest.json"
 fi
 
@@ -680,7 +680,7 @@ printf 'Size:      %s bytes\n' "$size"
 printf 'SHA-512:   %s\n' "$sha512"
 printf 'Workflow:  %s\n' "$RUN_URL"
 if [[ "$MODE" == release ]]; then
-  printf 'Public URL: https://updates.artcsworld.xyz/downloads/v2/%s\n' "$ARTIFACT_NAME"
+  printf 'Public URL: https://updates.crtools.xyz/downloads/v2/%s\n' "$ARTIFACT_NAME"
 else
   printf 'Production deployment was not performed.\n'
 fi

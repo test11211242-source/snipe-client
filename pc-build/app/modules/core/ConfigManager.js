@@ -10,11 +10,11 @@ class ConfigManager {
         // 🌐 Конфигурация серверов
         this.SERVER_CONFIG = {
             global: {
-                primary: 'https://api.artcsworld.xyz',
-                backup: 'https://api.artcsworld.xyz'
+                primary: 'https://api.crtools.xyz',
+                backup: 'https://api.crtools.xyz'
             },
             test: {
-                primary: 'https://api.artcsworld.xyz'
+                primary: 'https://api.crtools.xyz'
             }
         };
 
@@ -30,7 +30,7 @@ class ConfigManager {
                     }
                 },
                 user: { type: 'object' },
-                serverUrl: { type: 'string', default: 'https://api.artcsworld.xyz' },
+                serverUrl: { type: 'string', default: 'https://api.crtools.xyz' },
                 serverMode: { type: 'string', default: 'global' },
                 ocrRegions: { type: 'object' },
                 searchMode: { type: 'string', default: 'fast' },

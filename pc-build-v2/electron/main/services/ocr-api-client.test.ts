@@ -139,7 +139,7 @@ describe('OcrApiClient', () => {
     expect(result.kind).toBe('player_found')
     expect(fetchImplementation).toHaveBeenCalledTimes(2)
     expect(fetchImplementation.mock.calls[0]?.[0]).toBe(
-      'https://api.artcsworld.xyz/api/ocr/process',
+      'https://api.crtools.xyz/api/ocr/process',
     )
     const secondInit = fetchImplementation.mock.calls[1]?.[1]
     expect(new Headers(secondInit?.headers).get('authorization')).toBe('Bearer new-token')
@@ -285,7 +285,7 @@ describe('setup name diagnostics', () => {
     const call = fetchImplementation.mock.calls[0]
     if (call === undefined) throw new Error('Missing setup-name request')
     const [url, init] = call
-    expect(url).toBe('https://api.artcsworld.xyz/api/ocr/setup-name-check')
+    expect(url).toBe('https://api.crtools.xyz/api/ocr/setup-name-check')
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer setup-token')
     expect(init?.body).toBeInstanceOf(FormData)
     const form = init?.body as FormData

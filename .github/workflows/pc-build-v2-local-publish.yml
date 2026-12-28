@@ -183,7 +183,7 @@ jobs:
           BOOTSTRAP: ${{ inputs.bootstrap }}
         run: |
           set -euo pipefail
-          remote_dir='/home/ubuntu/snipe-shared/data/updates/downloads/v2'
+          remote_dir='/var/lib/crtools-updates/downloads/v2'
           remote="$SERVER_USER@$SERVER_HOST"
           ssh_options=(-o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/id_ed25519")
           ssh "${ssh_options[@]}" "$remote" "install -d -m 0755 '$remote_dir'"
@@ -220,7 +220,7 @@ jobs:
                 rm -f "$temporary_artifact"
                 if curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
                     --header 'Cache-Control: no-cache' \
-                    "https://updates.artcsworld.xyz/downloads/v2/$ARTIFACT_NAME" \
+                    "https://updates.crtools.xyz/downloads/v2/$ARTIFACT_NAME" \
                     --output "$temporary_artifact" &&
                   test "$(sha512sum "$temporary_artifact" | cut -d ' ' -f 1)" = "$ARTIFACT_SHA512_HEX"; then
                   artifact_verified=true
@@ -284,7 +284,7 @@ jobs:
           temporary_artifact="$(mktemp)"
           temporary_manifest="$(mktemp)"
           trap 'rm -f "$temporary_artifact" "$temporary_manifest"' EXIT
-          public_base='https://updates.artcsworld.xyz/downloads/v2'
+          public_base='https://updates.crtools.xyz/downloads/v2'
           verified=false
           for attempt in {1..12}; do
             rm -f "$temporary_artifact" "$temporary_manifest"

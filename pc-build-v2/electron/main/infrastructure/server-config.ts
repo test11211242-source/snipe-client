@@ -1,14 +1,15 @@
+import { API_HOST, API_ORIGIN, WS_URL } from '../../../shared/domains'
 import { ApplicationError } from '../../../shared/errors/application-error'
 
-export const PRODUCTION_API_URL = 'https://api.artcsworld.xyz' as const
-export const PRODUCTION_WS_URL = 'wss://api.artcsworld.xyz/ws' as const
+export const PRODUCTION_API_URL = API_ORIGIN
+export const PRODUCTION_WS_URL = WS_URL
 
 export interface ServerConfig {
   readonly apiUrl: typeof PRODUCTION_API_URL
   readonly webSocketUrl: typeof PRODUCTION_WS_URL
 }
 
-const TRUSTED_HOSTS = new Set(['api.artcsworld.xyz'])
+const TRUSTED_HOSTS = new Set<string>([API_HOST])
 
 export function parseProductionServerUrl(input: string): ServerConfig {
   let url: URL
