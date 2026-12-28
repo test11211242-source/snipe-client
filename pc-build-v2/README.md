@@ -177,8 +177,8 @@ Setup atomically saves the canonical local model before posting its schema-versi
 server synchronization, and runtime restart independently; a failed projection can be retried
 without saving again, provided the session, authentication, profile, and fingerprint still match.
 
-The production origin is fixed to `https://api.artcsworld.xyz`; realtime uses
-`wss://api.artcsworld.xyz/ws`. The refresh token is encrypted with Electron
+The production origin is fixed to `https://api.crtools.xyz`; realtime uses
+`wss://api.crtools.xyz/ws`. The refresh token is encrypted with Electron
 `safeStorage` and written atomically to `userData/auth.v1.enc.json`. Access tokens
 remain memory-only. If platform encryption is unavailable, authentication fails
 closed and no plaintext fallback is written. Logout posts the bounded refresh token to
@@ -332,7 +332,7 @@ analysis and persistence. The monitor uses the fixed saved trigger ROI and crops
 nickname region from the same confirmation frame. There is no 2.2-second delay,
 fast/precise runtime branch, whole-frame trigger scan or automatic second search.
 Both calibrated data regions remain available in the canonical model. OCR uses only
-`POST https://api.artcsworld.xyz/api/ocr/process`, a 150-second deadline, owner
+`POST https://api.crtools.xyz/api/ocr/process`, a 150-second deadline, owner
 cancellation, and one auth refresh after 401. Player found, player not found, recognition
 failure, service/network failure, and blocked auth remain distinct.
 
@@ -541,9 +541,9 @@ unsupported instead of simulating success. Startup performs a delayed check only
 downloads or installs automatically.
 
 The fixed manifest is
-`https://updates.artcsworld.xyz/downloads/v2/manifest.json`. Main accepts only strict schema
+`https://updates.crtools.xyz/downloads/v2/manifest.json`. Main accepts only strict schema
 version 1, verifies its canonical payload with Ed25519, and then permits only an exact
-`https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_<x.y.z>.exe` artifact.
+`https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_<x.y.z>.exe` artifact.
 Redirects remain on that origin/path, downloads are bounded and atomic, and size plus SHA-512
 are verified before READY and again immediately before launch. The renderer never receives a
 URL, signature, hash, or filesystem path.

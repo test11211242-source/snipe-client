@@ -21,8 +21,7 @@ describe('streamer server adapters', () => {
       settings: { ...DEFAULT_OVERLAY_SETTINGS, widget_token: 'secret-token' },
       opponent_widget_page_url:
         'https://api.crtools.xyz/opponent-widget?token=secret-token',
-      streamer_stats_widget_page_url:
-        'https://api.crtools.xyz/stats?token=secret-token',
+      streamer_stats_widget_page_url: 'https://api.crtools.xyz/stats?token=secret-token',
       raw_model_output: 'private',
     })
     expect(OverlaySettingsSchema.parse(overlay.settings)).toEqual(

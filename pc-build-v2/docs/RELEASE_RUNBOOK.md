@@ -114,8 +114,8 @@ installer SHA-512; it is not Authenticode and does not establish a Windows publi
 
 The updater trusts only:
 
-- manifest: `https://updates.artcsworld.xyz/downloads/v2/manifest.json`
-- artifact: `https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_<x.y.z>.exe`
+- manifest: `https://updates.crtools.xyz/downloads/v2/manifest.json`
+- artifact: `https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_<x.y.z>.exe`
 - public key: `resources/update-public-key.pem`
 - SHA-256 SPKI fingerprint: `8be2a82e869112c3d67de63f0f60ee0d6beb057eb9b160d8effad92098a60b0d`
 
@@ -151,8 +151,11 @@ and promotion scripts from that checkout.
 
 ## Static Route And Upgrade Fixture
 
-`https://updates.artcsworld.xyz/downloads/v2/` is a static, read-only mapping to
-`/home/ubuntu/snipe/data/updates/downloads/v2/`; it does not fall through to the application API.
+`https://updates.crtools.xyz/downloads/v2/` is a static, read-only mapping to
+`/var/lib/crtools-updates/downloads/v2/`, served by the crtools.xyz gateway (`ops/gateway` in the
+server repository). `SERVER_USER` must own that directory: before the first publication change its
+owner from root, otherwise the upload step fails. That first publication has no public manifest, so
+the publisher requests bootstrap by itself.
 The deployment script enforces directory mode `0755`, installer/manifest mode `0644`, and keeps
 its lock, high-water record, and prepared manifest non-public.
 
@@ -160,7 +163,7 @@ A published release keeps the 3 newest installers, the one the manifest names, a
 fixture if it is present; `promote-update.sh` removes the rest after the manifest commits.
 
 The install-over-existing gate in the hosted `pc-build-v2-release.yml` downloads a pinned fixture
-from `https://updates.artcsworld.xyz/downloads/v2/CR_Tools_V2_Setup_0.1.18.exe`, then verifies the
+from `https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_0.1.18.exe`, then verifies the
 exact 159201176-byte size and SHA-512 in `Test-InstallerUpgrade.ps1`. That fixture is no longer on
 the server (404, checked 01.11.2026), so this gate fails and that workflow cannot deploy until it
 is pinned to another installer. The one-command publisher below does not use it. GitHub is not

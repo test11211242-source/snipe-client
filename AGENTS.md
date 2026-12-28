@@ -35,7 +35,7 @@ package version may remain at the current public version during development.
 Release only from a reviewed, clean, synchronized `main`. The release version
 must be newer than the public manifest and must match reviewed package metadata.
 The canonical server destination is
-`/home/ubuntu/snipe-shared/data/updates/downloads/v2`. Always verify the public
+`/var/lib/crtools-updates/downloads/v2`. Always verify the public
 manifest and installer after publication.
 
 The publisher builds and checks on the owner's PC; GitHub only signs and deploys

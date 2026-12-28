@@ -206,9 +206,7 @@ describe('ApiClient', () => {
       client.request({ method: 'DELETE', path: '/api/test/item', schema }),
     ).resolves.toMatchObject({ ok: true })
     expect(auth.getAccessToken).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      'https://api.crtools.xyz/api/test?limit=2',
-    )
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://api.crtools.xyz/api/test?limit=2')
     expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('Authorization')).toBe(
       'Bearer new',
     )
