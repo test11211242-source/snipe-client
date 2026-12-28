@@ -207,7 +207,6 @@ jobs:
     if: ${{ inputs.deploy == true && github.ref == 'refs/heads/main' }}
     needs: build
     runs-on: ubuntu-latest
-    environment: production
     steps:
       - name: Preflight required production secrets
         working-directory: .

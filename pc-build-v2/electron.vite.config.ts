@@ -5,8 +5,16 @@ import { defineConfig } from 'electron-vite'
 
 import { developmentCsp } from './development-csp'
 
+// Only scripts/build-test-channel.mjs sets it; undefined keeps the release channel.
+const testOrigin = process.env['CR_TOOLS_TEST_UPDATES_ORIGIN']
+const define = {
+  __CR_TOOLS_TEST_UPDATES_ORIGIN__:
+    testOrigin === undefined ? 'undefined' : JSON.stringify(testOrigin),
+}
+
 export default defineConfig({
   main: {
+    define,
     build: {
       rollupOptions: {
         input: resolve(import.meta.dirname, 'electron/main/bootstrap.ts'),
@@ -14,6 +22,7 @@ export default defineConfig({
     },
   },
   preload: {
+    define,
     logLevel: 'warn',
     build: {
       externalizeDeps: false,
@@ -32,6 +41,7 @@ export default defineConfig({
     },
   },
   renderer: {
+    define,
     root: resolve(import.meta.dirname, 'renderer'),
     plugins: [developmentCsp(), react()],
     build: {

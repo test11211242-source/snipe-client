@@ -14,12 +14,13 @@ ARTIFACT_NAME=''
 ARTIFACT_SHA512_HEX=''
 STAGING_ID=''
 PHASE=''
+PUBLIC_BASE='https://updates.crtools.xyz/downloads/v2'
 BOOTSTRAP=false
 FAILPOINT="${CR_TOOLS_PROMOTION_FAILPOINT:-}"
 
 while (($# > 0)); do
   case "$1" in
-    --directory | --version | --artifact-name | --artifact-sha512-hex | --staging-id | --phase)
+    --directory | --version | --artifact-name | --artifact-sha512-hex | --staging-id | --phase | --public-base)
       (($# >= 2)) || die "Missing value for $1"
       case "$1" in
         --directory) DIRECTORY="$2" ;;
@@ -28,6 +29,7 @@ while (($# > 0)); do
         --artifact-sha512-hex) ARTIFACT_SHA512_HEX="$2" ;;
         --staging-id) STAGING_ID="$2" ;;
         --phase) PHASE="$2" ;;
+        --public-base) PUBLIC_BASE="$2" ;;
       esac
       shift 2
       ;;
@@ -50,6 +52,12 @@ done
 [[ "$PHASE" == prepare || "$PHASE" == commit ]] || die 'Phase must be prepare or commit.'
 [[ -z "$FAILPOINT" || "$FAILPOINT" == after-manifest || "$FAILPOINT" == prune-installers ]] ||
   die 'Unknown promotion failpoint.'
+case "$PUBLIC_BASE" in
+  https://updates.crtools.xyz/downloads/v2 | https://updates.crtools.xyz/downloads/v2-test) ;;
+  https://updates.artcsworld.xyz/downloads/v2) ;;
+  http://127.0.0.1/downloads/v2-test) ;; # local rehearsal
+  *) die 'Unknown public update address.' ;;
+esac
 [[ -d "$DIRECTORY" ]] || die 'Promotion directory does not exist.'
 command -v flock >/dev/null 2>&1 || die 'flock is required.'
 command -v python3 >/dev/null 2>&1 || die 'python3 is required.'
@@ -72,7 +80,7 @@ cleanup() {
 trap cleanup EXIT
 
 manifest_fields() {
-  python3 - "$1" <<'PY'
+  python3 - "$1" "$PUBLIC_BASE" <<'PY'
 import base64
 import hashlib
 import json
@@ -134,7 +142,7 @@ file_name = artifact['fileName']
 expected_name = f'CR_Tools_V2_Setup_{version}.exe'
 if file_name != expected_name:
     raise SystemExit('Manifest artifact name is invalid')
-if artifact['url'] != f'https://updates.crtools.xyz/downloads/v2/{expected_name}':
+if artifact['url'] != f'{sys.argv[2]}/{expected_name}':
     raise SystemExit('Manifest artifact URL is invalid')
 size = artifact['size']
 if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 500 * 1024 * 1024:

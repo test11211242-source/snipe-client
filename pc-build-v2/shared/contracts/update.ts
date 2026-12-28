@@ -2,11 +2,13 @@ import { z } from 'zod'
 
 import { UPDATES_ORIGIN } from '../domains'
 import { UpdateViewSchema } from '../models/update'
+import { TEST_UPDATES_ORIGIN } from '../release-channel'
 
 export const UPDATE_MANIFEST_MAX_BYTES = 128 * 1024
 export const UPDATE_ARTIFACT_MAX_BYTES = 500 * 1024 * 1024
-export const UPDATE_ORIGIN = UPDATES_ORIGIN
-export const UPDATE_PATH_PREFIX = '/downloads/v2/'
+export const UPDATE_ORIGIN = TEST_UPDATES_ORIGIN ?? UPDATES_ORIGIN
+export const UPDATE_PATH_PREFIX =
+  TEST_UPDATES_ORIGIN === undefined ? '/downloads/v2/' : '/downloads/v2-test/'
 export const UPDATE_MANIFEST_URL = `${UPDATE_ORIGIN}${UPDATE_PATH_PREFIX}manifest.json`
 export const STRICT_SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 

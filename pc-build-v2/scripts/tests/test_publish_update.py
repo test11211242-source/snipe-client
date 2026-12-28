@@ -1,3 +1,4 @@
+from datetime import date
 import importlib.util
 import json
 from pathlib import Path
@@ -103,6 +104,43 @@ class PublisherTests(unittest.TestCase):
             with self.assertRaises(publisher.PublishError):
                 publisher.verify_public_artifact(receipt)
             download.assert_not_called()
+
+    def test_old_domain_gets_releases_only_while_it_exists(self):
+        self.assertTrue(publisher.old_domain_is_served(date(2027, 1, 23)))
+        self.assertFalse(publisher.old_domain_is_served(date(2027, 1, 24)))
+
+    def test_version_is_newer_than_both_addresses(self):
+        newest = publisher.newest_published([None, {"version": "0.1.35"}])
+        self.assertEqual(newest, "0.1.35")
+        self.assertEqual(publisher.newest_published([{"version": "0.1.9"}, {"version": "0.1.10"}]), "0.1.10")
+        self.assertIsNone(publisher.newest_published([None]))
+        with self.assertRaises(publisher.PublishError):
+            publisher.select_version("0.1.35", newest, "0.1.35")
+
+    def test_test_channel_receipt_never_passes_for_a_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("release-test", "resources"):
+                (root / name).mkdir()
+            (root / "package.json").write_text('{"version":"0.1.35"}', "utf-8")
+            (root / "release-test/CR_Tools_V2_Setup_9.0.1.exe").write_bytes(b"MZtest")
+            (root / "resources/runtime-integrity.json").write_text("{}", "utf-8")
+            receipt = publisher.save_receipt(root, root / "published", "a" * 40, "id",
+                                             publisher.TEST_CHECKS, mode="channel-test", version="9.0.1")
+        self.assertEqual((receipt["mode"], receipt["version"]), ("channel-test", "9.0.1"))
+        self.assertRegex(receipt["builtAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
+
+    def test_release_environment_never_carries_the_test_channel(self):
+        with patch.dict(publisher.os.environ, {"CR_TOOLS_TEST_UPDATES_ORIGIN": "http://127.0.0.1"}):
+            runner = publisher.Runner(Path("."), Path("unused.log"))
+        self.assertNotIn("CR_TOOLS_TEST_UPDATES_ORIGIN", runner.environment)
+
+    def test_workflows_work_in_a_private_repository_on_the_free_plan(self):
+        workflows = Path(__file__).parents[3] / ".github/workflows"
+        for name in ("pc-build-v2-local-publish.yml", "pc-build-v2-release.yml", "build-and-publish.yml"):
+            source = (workflows / name).read_text("utf-8")
+            self.assertNotRegex(source, r"(?m)^\s+environment:")
+            self.assertEqual(source.count("upload-artifact@"), source.count("retention-days: 1"), name)
 
     def test_no_shell_is_used_for_npm(self):
         runner = publisher.Runner(Path("."), Path("unused.log"))

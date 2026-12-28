@@ -3,10 +3,9 @@ import { open, readFile, rename, stat } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 
 import { canonicalizeUpdatePayload } from '../shared/update-manifest.mjs'
+import { publicBase } from './update-channels.mjs'
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
-const ORIGIN = 'https://updates.crtools.xyz'
-const PREFIX = '/downloads/v2/'
 const MAX_ARTIFACT_BYTES = 500 * 1024 * 1024
 const ALLOWED_ARGUMENTS = new Set([
   '--version',
@@ -15,6 +14,10 @@ const ALLOWED_ARGUMENTS = new Set([
   '--notes-file',
   '--minimum-version',
   '--critical',
+  '--channel',
+  '--published-at',
+  '--test-origin',
+  '--test-public-key',
 ])
 
 function argumentsByName(values) {
@@ -78,6 +81,16 @@ async function main() {
     throw new Error('Critical must be true or false')
   }
 
+  const channel = args.get('--channel') ?? 'release'
+  const base = publicBase(channel, args.get('--test-origin'))
+  const testKey = args.get('--test-public-key')
+  if (testKey !== undefined && args.get('--test-origin') === undefined)
+    throw new Error('Only a local rehearsal may use another public key')
+  // Fixed by the build: re-running a failed job must sign the same manifest again.
+  const publishedAt = args.get('--published-at') ?? new Date().toISOString()
+  if (new Date(publishedAt).toISOString() !== publishedAt)
+    throw new Error('Publication time is invalid')
+
   const fileName = `CR_Tools_V2_Setup_${version}.exe`
   if (basename(artifactPath) !== fileName) throw new Error('Artifact filename is invalid')
   const artifactStat = await stat(artifactPath)
@@ -106,7 +119,7 @@ async function main() {
     schemaVersion: 1,
     channel: 'stable',
     version,
-    publishedAt: new Date().toISOString(),
+    publishedAt,
     ...(minimumVersion === undefined ? {} : { minimumVersion }),
     critical,
     notes,
@@ -114,7 +127,7 @@ async function main() {
       fileName,
       size: artifactStat.size,
       sha512: await sha512(artifactPath),
-      url: `${ORIGIN}${PREFIX}${fileName}`,
+      url: `${base}${fileName}`,
     },
   }
   const privateKeyValue = process.env.CR_TOOLS_V2_UPDATE_PRIVATE_KEY_B64
@@ -128,7 +141,10 @@ async function main() {
   const privateKey = createPrivateKey(privateKeyBytes.toString('utf8'))
   if (privateKey.asymmetricKeyType !== 'ed25519')
     throw new Error('Signing key type is invalid')
-  const publicKeyPath = resolve(import.meta.dirname, '../resources/update-public-key.pem')
+  const publicKeyPath =
+    testKey === undefined
+      ? resolve(import.meta.dirname, '../resources/update-public-key.pem')
+      : resolve(testKey)
   const publicKeyPem = await readFile(publicKeyPath, 'utf8')
   const publicKey = createPublicKey(publicKeyPem)
   const canonical = Buffer.from(canonicalizeUpdatePayload(payload), 'utf8')

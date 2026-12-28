@@ -2,6 +2,7 @@ import { dialog, session, shell, type App } from 'electron'
 
 import type { AppSnapshot } from '../../../shared/models/application'
 import type { AuthView } from '../../../shared/models/auth'
+import { APP_ID } from '../../../shared/release-channel'
 import type { StructuredLogger } from '../infrastructure/structured-logger'
 import { SETTINGS_VERSION } from '../infrastructure/settings-repository'
 import { registerAppIpc } from '../ipc/register-app-ipc'
@@ -81,7 +82,7 @@ export class ApplicationController {
     this.bindApplicationEvents()
     await this.electronApp.whenReady()
     installDenyAllSessionPermissions(session.defaultSession)
-    this.electronApp.setAppUserModelId('com.snipe.client.v2')
+    this.electronApp.setAppUserModelId(APP_ID)
     this.updater.start()
 
     await this.settings.start()

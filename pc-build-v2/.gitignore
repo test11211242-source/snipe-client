@@ -2,6 +2,7 @@ node_modules/
 .venv/
 out/
 release/
+release-test/
 published/
 resources/python-runtime/
 resources/runtime-integrity.json

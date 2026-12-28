@@ -28,6 +28,7 @@ describe('local Windows build handoff', () => {
       version,
       sourceSha: sha,
       correlationId: correlation,
+      builtAt: '2026-12-28T22:00:00.000Z',
       checks: [
         'lint',
         'typecheck',
@@ -52,7 +53,7 @@ describe('local Windows build handoff', () => {
     transport = { draft: true, tag_name: tag, target_commitish: sha }
   })
   afterEach(() => rmSync(directory, { recursive: true, force: true }))
-  function validate(): ReturnType<typeof spawnSync> {
+  function validate(channel = 'release'): ReturnType<typeof spawnSync> {
     writeFileSync(join(directory, 'local-build.json'), JSON.stringify(receipt))
     writeFileSync(join(directory, 'transport.json'), JSON.stringify(transport))
     return spawnSync(
@@ -65,6 +66,7 @@ describe('local Windows build handoff', () => {
           CORRELATION_ID: correlation,
           RELEASE_SOURCE_SHA: sha,
           LOCAL_BUILD_TAG: tag,
+          UPDATE_CHANNEL: channel,
         },
         encoding: 'utf8',
       },
@@ -105,6 +107,19 @@ describe('local Windows build handoff', () => {
   })
   it('rejects publishing a development test build', () => {
     receipt['mode'] = 'test'
+    expect(validate().status).toBe(1)
+  })
+  it('keeps test-channel builds and releases apart', () => {
+    expect(validate('test').status).toBe(1)
+    receipt['mode'] = 'channel-test'
+    receipt['checks'] = ['build:test-channel']
+    const result = validate('test')
+    expect(result.status, String(result.stderr)).toBe(0)
+    expect(validate('release').status).toBe(1)
+    expect(validate('legacy').status).toBe(1)
+  })
+  it('rejects a receipt without its build time', () => {
+    delete receipt['builtAt']
     expect(validate().status).toBe(1)
   })
   it('rejects public releases and mismatched draft targets', () => {

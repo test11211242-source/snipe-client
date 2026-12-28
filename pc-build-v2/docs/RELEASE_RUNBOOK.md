@@ -79,8 +79,7 @@ not create a different build with the same version. Failure output includes the
 stage and local log path; successful logs are removed.
 
 The signing-only workflow must be merged to `main` once before the first local
-publication. Its secrets and `production` Environment are the same ones used by
-the existing publisher. The legacy Bash publisher below remains available for
+publication. It uses the same repository secrets as the existing publisher. The legacy Bash publisher below remains available for
 the old hosted-build process; it is not the local Windows entry point.
 
 ## Trust Model
@@ -137,17 +136,52 @@ while transferring it.
 The workflow fails closed when `SERVER_KNOWN_HOSTS` is absent. Obtain and verify the host key
 through an independent administrative channel before the first deployment.
 
-## GitHub Environment
+## Private Repository
 
-The public repository uses a free Environment named `production`. GitHub creates it automatically
-when the first deployment job references it. The five values above remain repository Actions
-secrets; they do not need to be copied to Environment scope. The workflow and server promoter both
-enforce `main`, while optional reviewers or wait timers can still be added later.
+The workflows need nothing that a private repository on GitHub Free lacks. They name no
+Environment: on Free it exists only for public repositories. The five values above are repository
+Actions secrets; the workflow and the server promoter both enforce `main`.
 
-The Windows `build` job and Linux `promotion-tests` job do not reference production secrets. Only
-the fresh `sign-deploy` job uses the `production` Environment. It checks out the exact dispatched
-main commit, downloads the exact UUID-correlated Windows artifact, and runs the reviewed signing
-and promotion scripts from that checkout.
+- Actions minutes are paid from the monthly $12 of the Free plan. One publication takes two short
+  Linux jobs, about two cents. The hosted `pc-build-v2-release.yml` also uses a Windows runner.
+- Actions artifacts share 500 MB. The publication keeps only the signed manifests there; the
+  installer travels in a draft release, which is not an Actions artifact.
+- Clients never contact GitHub. They read the manifest and installer from the update server.
+- The publisher needs `gh auth login` by the owner: draft releases, workflow runs and secret names
+  of a private repository are closed to everybody else.
+
+## Update Addresses
+
+| Channel | Address                                 | Who reads it                    |
+| ------- | --------------------------------------- | ------------------------------- |
+| release | `updates.crtools.xyz/downloads/v2`      | versions that use crtools.xyz   |
+| legacy  | `updates.artcsworld.xyz/downloads/v2`   | installed versions up to 0.1.35 |
+| test    | `updates.crtools.xyz/downloads/v2-test` | only "CR Tools V2 Test"         |
+
+`release` publishes one installer with two signed manifests, first to the new address and then to
+the old one, through 23.01.2027 (`OLD_DOMAIN_LAST_DAY`). After that date only the new one. The
+manifest time comes from the build receipt, so re-running a failed job signs identical files.
+
+Publishing does not offer Windows to new people. The site, the bot and the Mini App show it only
+with `SNIPE_WINDOWS_PUBLIC=1` in the server API environment.
+
+## Test Channel
+
+`publish-update.cmd channel-test X.Y.Z` runs the whole path (local build, draft, signing in GitHub
+Actions, SSH delivery, anonymous download) for "CR Tools V2 Test": another app id, name, data folder
+and update address, so it installs beside the real program. It commits nothing to `main`. The server
+needs the `v2-test` directory and gateway route first (`ops/gateway/README.md` in the server
+repository). Publish two versions, install the first and let it update to the second.
+
+Without GitHub and a server, on this PC:
+
+```powershell
+node scripts/build-test-channel.mjs --version 9.0.1 --origin http://127.0.0.1 --public-key <pem>
+node scripts/tests/rehearse-update.mjs --from <9.0.1.exe> --to <9.0.2.exe> --public-key <pem>
+```
+
+The rehearsal runs the workflow's own scripts against a local folder with a throw-away key, then
+installs, updates and removes "CR Tools V2 Test". It needs port 80 free on 127.0.0.1.
 
 ## Static Route And Upgrade Fixture
 
@@ -250,7 +284,7 @@ new same-version build. The promoter retains a commit-intent manifest until mani
 state agree, so an interrupted commit can complete safely on retry.
 
 The workflow cannot deploy if an earlier test/build/signing step fails. Production is code-gated
-to `main` and isolated in the free `production` Environment. The workflow verifies that production
+to `main`. The workflow verifies that production
 input matches the package version committed by the publisher. The workflow itself does not create
 a GitHub release or source commit.
 

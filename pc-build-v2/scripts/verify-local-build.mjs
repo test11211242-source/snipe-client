@@ -44,7 +44,9 @@ async function main() {
   const sha = process.env.RELEASE_SOURCE_SHA
   const tag = process.env.LOCAL_BUILD_TAG
   const directory = resolve(process.argv[2] ?? 'release-input')
+  const channel = process.env.UPDATE_CHANNEL
   if (
+    (channel !== 'release' && channel !== 'test') ||
     !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version ?? '') ||
     version.length > 32 ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
@@ -64,22 +66,28 @@ async function main() {
     throw new Error('Draft transport does not match the reviewed dispatch commit')
   }
   const receipt = await json(resolve(directory, 'local-build.json'))
+  // A test-channel build looks for updates elsewhere and must never reach real users.
+  const expectedChecks =
+    channel === 'test' ? [['build:test-channel']] : [checks, checksWithoutE2e]
   if (
     receipt.schemaVersion !== 1 ||
-    receipt.mode !== 'release' ||
+    receipt.mode !== (channel === 'test' ? 'channel-test' : 'release') ||
     receipt.platform !== 'win32' ||
     receipt.version !== version ||
     receipt.sourceSha !== sha ||
     receipt.correlationId !== correlation ||
-    (JSON.stringify(receipt.checks) !== JSON.stringify(checks) &&
-      JSON.stringify(receipt.checks) !== JSON.stringify(checksWithoutE2e))
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(receipt.builtAt ?? '') ||
+    !expectedChecks.some(
+      (names) => JSON.stringify(names) === JSON.stringify(receipt.checks),
+    )
   ) {
     throw new Error('Local Windows build receipt or required checks are invalid')
   }
   const packageVersion = JSON.parse(
     await readFile(resolve(import.meta.dirname, '../package.json'), 'utf8'),
   ).version
-  if (packageVersion !== version)
+  // A test build takes its version from the command, not from the reviewed source.
+  if (channel === 'release' && packageVersion !== version)
     throw new Error('Reviewed package version does not match')
   const artifact = receipt.artifact
   const expectedName = `CR_Tools_V2_Setup_${version}.exe`

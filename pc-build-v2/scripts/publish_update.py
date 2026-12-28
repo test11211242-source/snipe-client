@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date, datetime, timezone
 import hashlib
 import json
 import os
@@ -20,6 +21,12 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_BASE = "https://updates.crtools.xyz/downloads/v2"
+TEST_BASE = "https://updates.crtools.xyz/downloads/v2-test"
+# Installed 0.1.x versions look for updates only here, so every release goes to both
+# addresses while the owner still has the old domain. It is not renewed.
+OLD_DOMAIN_BASE = "https://updates.artcsworld.xyz/downloads/v2"
+OLD_DOMAIN_LAST_DAY = date(2027, 1, 23)
+TEST_CHECKS = ["build:test-channel"]
 PUBLIC_HEADERS = {"User-Agent": "CRToolsPublisher/1.0", "Cache-Control": "no-cache"}
 WORKFLOW = "pc-build-v2-local-publish.yml"
 SEMVER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
@@ -59,9 +66,9 @@ def select_version(current: str, published: str | None, requested: str | None) -
     return selected
 
 
-def fetch_public_manifest() -> dict | None:
+def fetch_public_manifest(base: str = PUBLIC_BASE) -> dict | None:
     request = urllib.request.Request(
-        f"{PUBLIC_BASE}/manifest.json", headers=PUBLIC_HEADERS
+        f"{base}/manifest.json", headers=PUBLIC_HEADERS
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -87,12 +94,23 @@ def file_hash(path: Path) -> str:
     return digest.hexdigest()
 
 
+def old_domain_is_served(today: date) -> bool:
+    return today <= OLD_DOMAIN_LAST_DAY
+
+
+def newest_published(manifests: list[dict | None]) -> str | None:
+    versions = [manifest["version"] for manifest in manifests if manifest]
+    return max(versions, key=version_tuple) if versions else None
+
+
 class Runner:
     def __init__(self, root: Path, log: Path):
         self.root = root
         self.log = log
         self.stage = "preflight"
         self.environment = os.environ.copy()
+        # Only build-test-channel.mjs may choose the test channel.
+        self.environment.pop("CR_TOOLS_TEST_UPDATES_ORIGIN", None)
 
     def run(self, args: list[str], *, cwd: Path | None = None, capture: bool = False,
             env: dict | None = None) -> str:
@@ -168,7 +186,7 @@ def windows_archive_tool() -> Path:
     raise PublishError("Install 64-bit 7-Zip for Windows; the bundled builder archive tool is 32-bit.")
 
 
-def build_local(runner: Runner, *, skip_e2e: bool = False) -> list[str]:
+def prepare_build(runner: Runner) -> Path:
     node_version = runner.run(["node.exe", "--version"], capture=True)
     if not node_version.startswith("v22."):
         raise PublishError("Local releases require Node.js 22, matching the supported toolchain.")
@@ -183,6 +201,27 @@ def build_local(runner: Runner, *, skip_e2e: bool = False) -> list[str]:
         runner.run([sys.executable, "-m", "venv", str(python.parents[1])])
     runner.run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
                 "--only-binary=:all:", "-r", "python/requirements-dev.txt"])
+    return python
+
+
+def ensure_runtime(runner: Runner) -> None:
+    # Runtime is rebuilt in the isolated release checkout, never in an existing installation.
+    if not ((runner.root / "resources/python-runtime/python.exe").is_file() and
+            (runner.root / "resources/runtime-integrity.json").is_file()):
+        runner.npm("run", "runtime:build")
+
+
+def build_test_channel(runner: Runner, version: str) -> list[str]:
+    """A separate program, "CR Tools V2 Test", that only knows the test update address."""
+    prepare_build(runner)
+    ensure_runtime(runner)
+    runner.step("build:test-channel")
+    runner.npm("run", "build:test-channel", "--", "--version", version)
+    return list(TEST_CHECKS)
+
+
+def build_local(runner: Runner, *, skip_e2e: bool = False) -> list[str]:
+    python = prepare_build(runner)
     for name in CHECKS[:5]:
         runner.step(name)
         if name == "test":
@@ -195,10 +234,7 @@ def build_local(runner: Runner, *, skip_e2e: bool = False) -> list[str]:
     runner.step("audit:release")
     runner.npm("run", "audit:release")
     runner.step("runtime:verify")
-    # Runtime is rebuilt in the isolated release checkout, never in an existing installation.
-    if not ((runner.root / "resources/python-runtime/python.exe").is_file() and
-            (runner.root / "resources/runtime-integrity.json").is_file()):
-        runner.npm("run", "runtime:build")
+    ensure_runtime(runner)
     runner.npm("run", "runtime:verify")
     for name in ["build:unpacked", E2E_CHECK, "build"]:
         if name == E2E_CHECK and skip_e2e:
@@ -222,9 +258,9 @@ def build_local(runner: Runner, *, skip_e2e: bool = False) -> list[str]:
 
 
 def save_receipt(root: Path, destination: Path, sha: str, correlation: str,
-                 checks: list[str], *, mode: str = "test") -> dict:
-    version = json.loads((root / "package.json").read_text("utf-8"))["version"]
-    artifact = root / "release" / f"CR_Tools_V2_Setup_{version}.exe"
+                 checks: list[str], *, mode: str = "test", version: str | None = None) -> dict:
+    version = version or json.loads((root / "package.json").read_text("utf-8"))["version"]
+    artifact = root / ("release-test" if mode == "channel-test" else "release") / f"CR_Tools_V2_Setup_{version}.exe"
     inventory = root / "resources/runtime-integrity.json"
     destination.mkdir(parents=True, exist_ok=False)
     shutil.copy2(artifact, destination / artifact.name)
@@ -232,6 +268,8 @@ def save_receipt(root: Path, destination: Path, sha: str, correlation: str,
     receipt = {
         "schemaVersion": 1, "mode": mode, "platform": "win32", "version": version,
         "sourceSha": sha, "correlationId": correlation, "checks": checks,
+        # Signed as the publication time, so a re-run job signs exactly the same manifest.
+        "builtAt": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "artifact": {"fileName": artifact.name, "size": artifact.stat().st_size,
                      "sha512": file_hash(artifact)},
         "runtimeSha512": file_hash(inventory),
@@ -255,14 +293,14 @@ def wait_for_run(runner: Runner, repository_name: str, sha: str, correlation: st
     raise PublishError("The signing/publication workflow was not found. Keep the local installer.")
 
 
-def verify_public_artifact(receipt: dict) -> None:
-    manifest = fetch_public_manifest()
+def verify_public_artifact(receipt: dict, base: str = PUBLIC_BASE) -> None:
+    manifest = fetch_public_manifest(base)
     expected = receipt["artifact"]
     if manifest is None or manifest["version"] != receipt["version"]:
         raise PublishError("The public update version does not match this local build.")
     import base64
     artifact = manifest["artifact"]
-    expected_url = f"{PUBLIC_BASE}/{expected['fileName']}"
+    expected_url = f"{base}/{expected['fileName']}"
     if (artifact["fileName"] != expected["fileName"] or artifact["size"] != expected["size"] or
             artifact["url"] != expected_url or
             base64.b64decode(artifact["sha512"], validate=True).hex() != expected["sha512"]):
@@ -293,14 +331,16 @@ def complete_publication(runner: Runner, destination: Path, state: dict) -> None
         ) from error
     runner.step("verify exact local installer over public HTTPS")
     receipt = json.loads((destination / "local-build.json").read_text("utf-8"))
-    verify_public_artifact(receipt)
+    for base in state.get("bases", [PUBLIC_BASE]):
+        verify_public_artifact(receipt, base)
     runner.step("remove temporary draft transport")
     try:
         # Draft uploads do not create a Git tag; deleting one would fail after successful cleanup.
         runner.gh("release", "delete", state["tag"], "--yes")
     except PublishError:
         print(f"Update is published and verified; temporary draft may need cleanup: {state['tag']}")
-    print(f"WINDOWS RELEASE OK {receipt['version']} build=local artifact={destination / receipt['artifact']['fileName']}")
+    word = "TEST CHANNEL" if receipt["mode"] == "channel-test" else "RELEASE"
+    print(f"WINDOWS {word} OK {receipt['version']} build=local artifact={destination / receipt['artifact']['fileName']}")
 
 
 def publish(args: argparse.Namespace, runner: Runner) -> None:
@@ -345,9 +385,17 @@ def publish(args: argparse.Namespace, runner: Runner) -> None:
         raise PublishError("GitHub CLI is missing. Install gh and run gh auth login once.")
     repository = Path(runner.git("rev-parse", "--show-toplevel"))
     source_sha = assert_release_source(runner, repository)
-    public = fetch_public_manifest()
-    version = select_version(package["version"], public["version"] if public else None, args.version)
-    print(f"Mode: release\nBuild: this Windows PC\nVersion: {version}\nSource: {source_sha}", flush=True)
+    channel_test = args.mode == "channel-test"
+    old_domain = not channel_test and old_domain_is_served(date.today())
+    bases = [TEST_BASE] if channel_test else [PUBLIC_BASE] + [OLD_DOMAIN_BASE] * old_domain
+    manifests = [fetch_public_manifest(base) for base in bases]
+    public = manifests[0]
+    published = newest_published(manifests)
+    if channel_test and not args.version:
+        raise PublishError("Name the version: channel-test X.Y.Z.")
+    version = select_version(published or args.version if channel_test else package["version"],
+                             published, args.version)
+    print(f"Mode: {args.mode}\nAddresses: {', '.join(bases)}\nBuild: this Windows PC\nVersion: {version}\nSource: {source_sha}", flush=True)
     if args.skip_e2e:
         print("Desktop e2e: skipped by owner", flush=True)
     if args.plan:
@@ -362,7 +410,7 @@ def publish(args: argparse.Namespace, runner: Runner) -> None:
                 "SSH_PRIVATE_KEY", "SERVER_KNOWN_HOSTS"}
     if required - names:
         raise PublishError("Missing repository secret names: " + ", ".join(sorted(required - names)))
-    if not args.yes and input(f"Publish Windows {version}? Type PUBLISH: ").strip() != "PUBLISH":
+    if not args.yes and input(f"{'Publish to the TEST channel' if channel_test else 'Publish Windows'} {version}? Type PUBLISH: ").strip() != "PUBLISH":
         raise PublishError("Publication cancelled.")
     correlation = str(uuid.uuid4())
     destination = runner.root / "published" / version / f"local-{correlation}"
@@ -374,26 +422,35 @@ def publish(args: argparse.Namespace, runner: Runner) -> None:
         runner.git("worktree", "add", "--detach", str(workspace), source_sha, cwd=repository)
         added = True
         build_runner = Runner(workspace / "pc-build-v2", runner.log)
-        build_runner.npm("version", version, "--no-git-tag-version", "--allow-same-version")
-        checks = build_local(build_runner, skip_e2e=args.skip_e2e)
+        if channel_test:
+            checks = build_test_channel(build_runner, version)
+        else:
+            build_runner.npm("version", version, "--no-git-tag-version", "--allow-same-version")
+            checks = build_local(build_runner, skip_e2e=args.skip_e2e)
         runner.stage = "verify release metadata changes"
         changed = set(runner.git("diff", "--name-only", cwd=workspace).splitlines())
         allowed = {"pc-build-v2/package.json", "pc-build-v2/package-lock.json",
                    "pc-build-v2/resources/app-version.json"}
+        if channel_test:
+            # The build stamps its own version file; nothing of a test build is committed.
+            runner.git("checkout", "--", *sorted(allowed), cwd=workspace)
+            changed -= allowed
         if changed - allowed or runner.git("ls-files", "--others", "--exclude-standard", cwd=workspace):
             raise PublishError("Build unexpectedly changed source files; publication stopped.")
         if changed:
             runner.git("add", "--", *sorted(allowed), cwd=workspace)
             runner.git("commit", "-m", f"release: prepare local Windows {version}", cwd=workspace)
         release_sha = runner.git("rev-parse", "HEAD", cwd=workspace)
-        save_receipt(build_runner.root, destination, release_sha, correlation, checks, mode="release")
+        save_receipt(build_runner.root, destination, release_sha, correlation, checks,
+                     mode="channel-test" if channel_test else "release", version=version)
         # Stop if another operation edited or advanced the original checkout during the build.
         if assert_release_source(runner, repository) != source_sha:
             raise PublishError("Main changed during the local build. No installer was uploaded.")
-        runner.step("push reviewed release metadata")
-        runner.git("push", "origin", "HEAD:main", cwd=workspace)
-        runner.git("fetch", "origin", "main", cwd=repository)
-        runner.git("merge", "--ff-only", "origin/main", cwd=repository)
+        if not channel_test:
+            runner.step("push reviewed release metadata")
+            runner.git("push", "origin", "HEAD:main", cwd=workspace)
+            runner.git("fetch", "origin", "main", cwd=repository)
+            runner.git("merge", "--ff-only", "origin/main", cwd=repository)
         runner.step("upload finished installer to temporary draft (no compilation)")
         tag = f"local-windows-{version}-{correlation}"
         runner.gh("release", "create", tag, "--draft", "--target", release_sha,
@@ -401,12 +458,14 @@ def publish(args: argparse.Namespace, runner: Runner) -> None:
                   "Temporary transport for a locally built installer. Deleted after public verification.",
                   str(destination / f"CR_Tools_V2_Setup_{version}.exe"),
                   str(destination / "runtime-integrity.json"), str(destination / "local-build.json"))
-        state = {"runId": None, "runUrl": None, "tag": tag, "repository": repository_name}
+        state = {"runId": None, "runUrl": None, "tag": tag, "repository": repository_name, "bases": bases}
         state_path = destination / "publication.json"
         state_path.write_text(json.dumps(state, indent=2) + "\n", "utf-8")
         runner.step("dispatch signing/publication only")
         runner.gh("workflow", "run", WORKFLOW, "--ref", "main", "-f", f"version={version}",
                   "-f", f"correlation_id={correlation}", "-f", f"local_build_tag={tag}",
+                  "-f", f"channel={'test' if channel_test else 'release'}",
+                  "-f", f"old_domain={str(old_domain).lower()}",
                   "-f", f"critical={str(args.critical).lower()}",
                   "-f", f"bootstrap={str(public is None).lower()}")
         run = wait_for_run(runner, repository_name, release_sha, correlation)
@@ -432,7 +491,7 @@ def publish(args: argparse.Namespace, runner: Runner) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["test", "release", "resume"], nargs="?", default="release")
+    parser.add_argument("mode", choices=["test", "release", "resume", "channel-test"], nargs="?", default="release")
     parser.add_argument("version", nargs="?")
     parser.add_argument("--plan", "--dry-run", dest="plan", action="store_true")
     parser.add_argument("--yes", action="store_true")
@@ -440,8 +499,8 @@ def main() -> int:
     parser.add_argument("--skip-e2e", action="store_true",
                         help="skip only the desktop e2e suite; the receipt records it")
     args = parser.parse_args()
-    if args.skip_e2e and args.mode == "resume":
-        parser.error("--skip-e2e applies to a build, not to resume")
+    if args.skip_e2e and args.mode in ("resume", "channel-test"):
+        parser.error("--skip-e2e applies only to test and release builds")
     if args.critical and args.mode != "release":
         parser.error("--critical requires release mode")
     if args.mode == "resume" and (not args.version or not args.version.isdigit()):

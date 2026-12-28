@@ -4,6 +4,7 @@ import os from 'node:os'
 
 import { app, clipboard, Notification, safeStorage, shell } from 'electron'
 
+import { APP_NAME } from '../../shared/release-channel'
 import { ApplicationController } from './application/application-controller'
 import {
   SettingsRepository,
@@ -69,7 +70,7 @@ import { MainWindowStateRepository } from './infrastructure/main-window-state-re
 import { MonitorJournalRepository } from './infrastructure/monitor-journal-repository'
 import { TrayController } from './services/tray-controller'
 
-app.setName('CR Tools V2')
+app.setName(APP_NAME)
 
 const logSink = new RotatingLogSink(join(app.getPath('userData'), 'logs'))
 const logger = new StructuredLogger(logSink.write, {

@@ -42,7 +42,7 @@ cat ~/.ssh/github_actions_key
 
 ### **SERVER_HOST**
 ```
-130.61.118.215
+<SERVER_HOST>
 ```
 
 ### **SERVER_USER**
@@ -132,7 +132,7 @@ cat /home/ubuntu/snipe/data/updates/versions.json
 - Убедитесь что package.json имеет правильную структуру
 
 ### Клиенты не получают обновление:
-- Проверьте что latest.yml доступен: http://130.61.118.215:8000/api/app/updates/latest.yml
+- Проверьте что latest.yml доступен: http://<SERVER_HOST>:8000/api/app/updates/latest.yml
 - Проверьте что файл .exe загружен на сервер
 - Проверьте логи приложения на клиенте (%USERPROFILE%\AppData\Roaming\Snipe Client\logs\)
 

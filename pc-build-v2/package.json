@@ -23,6 +23,7 @@
     "release:verify-inputs": "node scripts/verify-release-inputs.mjs",
     "build:unpacked": "npm run runtime:verify && npm run build:app && electron-builder --dir --win --x64 --publish never",
     "build": "npm run runtime:verify && npm run build:app && electron-builder --win --x64 --publish never",
+    "build:test-channel": "npm run runtime:verify && node scripts/build-test-channel.mjs",
     "release:manifest": "node scripts/create-release-manifest.mjs"
   },
   "dependencies": {

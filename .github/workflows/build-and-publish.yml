@@ -145,6 +145,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer-${{ github.event.inputs.version }}
+          retention-days: 1
           path: |
             dist/CR_Tools_Setup_*.exe
             dist/latest.yml
