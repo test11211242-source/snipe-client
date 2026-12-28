@@ -10,11 +10,12 @@ import {
   Icon,
   IconButton,
   Input,
+  LinkButton,
   Progress,
-  Segment,
   Spinner,
   State,
 } from '../ui'
+import { TELEGRAM_BOT } from '../../../shared/domains'
 import styles from './Auth.module.css'
 import { useAuthUpdater, type AuthUpdater } from './useAuthUpdater'
 
@@ -68,7 +69,8 @@ function validate(mode: FormMode, drafts: Drafts): FieldErrors {
     errors.email = 'Нужна запись вида name@mail.ru'
   if (mode === 'register') {
     const name = drafts.username.trim()
-    if (name.length < 2 || name.length > 50) errors.username = 'Имя — от 2 до 50 символов'
+    if (name.length === 1 || name.length > 50)
+      errors.username = 'Имя — от 2 до 50 символов'
     if (!INVITE.test(drafts.inviteKey.trim()))
       errors.inviteKey = 'Ключ — от 8 до 50 символов: латинские буквы, цифры, «-» и «_»'
     if (drafts.password.length < 8) errors.password = 'Пароль не короче 8 символов'
@@ -203,7 +205,9 @@ export function AuthApp(): React.JSX.Element {
             mode === 'register'
               ? window.crToolsAuth.register({
                   email: drafts.email.trim(),
-                  username: drafts.username.trim(),
+                  ...(drafts.username.trim() === ''
+                    ? {}
+                    : { username: drafts.username.trim() }),
                   password: drafts.password,
                   inviteKey: drafts.inviteKey,
                 })
@@ -416,12 +420,23 @@ function CredentialsForm({
   })
   const [errors, setErrors] = useState<FieldErrors>({})
   const [showPassword, setShowPassword] = useState(false)
+  const [linkFailed, setLinkFailed] = useState(false)
   const register = mode === 'register'
   const replaced = error?.code === 'UNAUTHORIZED' && error.message === SESSION_REPLACED
   const change = (key: keyof Drafts, value: string): void => {
     setDrafts((current) => ({ ...current, [key]: value }))
     setErrors((current) =>
       Object.fromEntries(Object.entries(current).filter(([name]) => name !== key)),
+    )
+  }
+  const switchMode = (): void => {
+    setErrors({})
+    onModeChange(register ? 'login' : 'register')
+  }
+  const openTelegram = (): void => {
+    window.crToolsAuth.openTelegramAccess().then(
+      (opened) => setLinkFailed(!opened),
+      () => setLinkFailed(true),
     )
   }
   const attempt = (): void => {
@@ -439,24 +454,12 @@ function CredentialsForm({
   return (
     <form className={styles['form']} noValidate onSubmit={submit}>
       <UpdateStrip updater={updater} />
-      <Segment
-        full
-        label="Режим авторизации"
-        onChange={onModeChange}
-        options={[
-          { value: 'login', label: 'Вход' },
-          { value: 'register', label: 'Регистрация' },
-        ]}
-        value={mode}
-      />
       <div>
-        <h1 className={styles['title']}>
-          {register ? 'Создание аккаунта' : 'С возвращением'}
-        </h1>
+        <h1 className={styles['title']}>{register ? 'Регистрация по ключу' : 'Вход'}</h1>
         <p className={styles['lead']}>
           {register
-            ? 'Регистрация идёт по ключу приглашения.'
-            : 'Войдите, чтобы продолжить мониторинг. Уже есть аккаунт на телефоне или сайте — входите той же почтой и паролем.'}
+            ? 'Ключ нужен один раз. Потом входите по почте и паролю.'
+            : 'Почта и пароль те же, что в Telegram, на сайте и в телефоне.'}
         </p>
       </div>
       {error === null ? null : replaced ? (
@@ -498,7 +501,7 @@ function CredentialsForm({
       {register ? (
         <Field
           error={errors.username}
-          hint="Его увидите только вы и поддержка"
+          hint="Необязательно. Его увидите только вы и поддержка"
           label="Имя пользователя"
         >
           {(controlProps) => (
@@ -517,7 +520,7 @@ function CredentialsForm({
       {register ? (
         <Field
           error={errors.inviteKey}
-          hint="Ключ выдаёт администратор. Нужен один раз — потом входите по почте и паролю."
+          hint="Ключ выдаёт администратор"
           label="Ключ приглашения"
         >
           {(controlProps) => (
@@ -563,6 +566,31 @@ function CredentialsForm({
       <Button loading={pending} size="lg" type="submit" variant="primary">
         {register ? 'Создать аккаунт' : 'Войти'}
       </Button>
+      {register ? (
+        <div className={styles['alternative']}>
+          <LinkButton disabled={pending} onClick={switchMode} tone="accent">
+            Уже есть аккаунт
+          </LinkButton>
+        </div>
+      ) : (
+        <>
+          <Button disabled={pending} onClick={switchMode} size="lg">
+            У меня есть ключ
+          </Button>
+          <div className={styles['alternative']}>
+            <span>Нет аккаунта?</span>
+            <LinkButton onClick={openTelegram} tone="accent">
+              Получить доступ в Telegram
+              <Icon name="external" size={14} />
+            </LinkButton>
+          </div>
+        </>
+      )}
+      {linkFailed && !register ? (
+        <Banner icon="alert" title="Ссылка не открылась" tone="warn">
+          Найдите в Telegram бота @{TELEGRAM_BOT}, можно с телефона.
+        </Banner>
+      ) : null}
     </form>
   )
 }

@@ -10,6 +10,7 @@ export const AUTH_IPC_CHANNELS = Object.freeze({
   resetLogin: 'auth:reset-login',
   login: 'auth:login',
   register: 'auth:register',
+  openTelegramAccess: 'auth:open-telegram-access',
 })
 
 export const MAIN_NETWORK_IPC_CHANNELS = Object.freeze({
@@ -20,6 +21,8 @@ export const MAIN_NETWORK_IPC_CHANNELS = Object.freeze({
 
 export const EmptyPayloadSchema = z.object({}).strict()
 export const AuthViewResultSchema = AuthViewSchema
+/** False when Windows could not open the link. */
+export const OpenedResultSchema = z.boolean()
 export const RealtimeStatusResultSchema = RealtimeStatusSchema
 
 export const LoginPayloadSchema = z
@@ -31,7 +34,7 @@ export const LoginPayloadSchema = z
 export const RegisterPayloadSchema = z
   .object({
     email: z.email().max(254),
-    username: z.string().trim().min(2).max(50),
+    username: z.string().trim().min(2).max(50).optional(),
     inviteKey: InviteKeySchema,
     password: z.string().min(8).max(256),
   })

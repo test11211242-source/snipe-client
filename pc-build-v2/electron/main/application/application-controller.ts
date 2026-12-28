@@ -1,4 +1,4 @@
-import { dialog, session, type App } from 'electron'
+import { dialog, session, shell, type App } from 'electron'
 
 import type { AppSnapshot } from '../../../shared/models/application'
 import type { AuthView } from '../../../shared/models/auth'
@@ -116,6 +116,7 @@ export class ApplicationController {
       logger: this.logger,
       auth: this.auth,
       realtime: this.realtime,
+      openExternal: (url) => shell.openExternal(url),
     })
     const disposeCaptureIpc = registerCaptureIpc({
       windows: this.windows,

@@ -5,6 +5,7 @@ import {
   AuthViewResultSchema,
   EmptyPayloadSchema,
   LoginPayloadSchema,
+  OpenedResultSchema,
   RegisterPayloadSchema,
 } from '../../shared/contracts/auth-ipc'
 import type { CrToolsAuthApi } from '../../shared/contracts/preload'
@@ -41,6 +42,13 @@ const api: CrToolsAuthApi = Object.freeze({
       await ipcRenderer.invoke(
         AUTH_IPC_CHANNELS.register,
         RegisterPayloadSchema.parse(payload),
+      ),
+    ),
+  openTelegramAccess: async () =>
+    OpenedResultSchema.parse(
+      await ipcRenderer.invoke(
+        AUTH_IPC_CHANNELS.openTelegramAccess,
+        EmptyPayloadSchema.parse({}),
       ),
     ),
   getUpdateView: () => updateInvoke(UPDATE_IPC_CHANNELS.getView),

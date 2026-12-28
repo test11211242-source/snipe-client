@@ -14,6 +14,7 @@ vi.mock('electron', () => ({
 }))
 
 import { AUTH_IPC_CHANNELS } from '../../../shared/contracts/auth-ipc'
+import { TELEGRAM_ACCESS_URL } from '../../../shared/domains'
 import { registerAuthNetworkIpc } from './register-auth-network-ipc'
 
 const view = { state: 'UNAUTHENTICATED', user: null, error: null }
@@ -38,13 +39,15 @@ function setup(assertSender = vi.fn()) {
     register: vi.fn().mockResolvedValue(view),
     resetLogin: vi.fn(() => view),
   }
+  const openExternal = vi.fn().mockResolvedValue(undefined)
   registerAuthNetworkIpc({
     windows: { assertSender },
-    logger: { info: vi.fn() },
+    logger: { info: vi.fn(), warn: vi.fn() },
     auth,
     realtime: {},
+    openExternal,
   } as never)
-  return { auth, assertSender }
+  return { auth, assertSender, openExternal }
 }
 
 describe('auth IPC boundary', () => {
@@ -67,6 +70,33 @@ describe('auth IPC boundary', () => {
       await expect(handler(event, invalid)).rejects.toThrow()
     }
     expect(auth.register).toHaveBeenCalledOnce()
+  })
+
+  it('registers without a name', async () => {
+    const { auth } = setup()
+    await registeredHandler(AUTH_IPC_CHANNELS.register)(event, {
+      ...payload,
+      username: undefined,
+    })
+    expect(auth.register).toHaveBeenCalledWith(
+      'fixture@example.com',
+      undefined,
+      'test-password',
+      'test_key-123',
+    )
+  })
+
+  it('opens only the fixed Telegram address and reports a failure', async () => {
+    const { assertSender, openExternal } = setup()
+    const handler = registeredHandler(AUTH_IPC_CHANNELS.openTelegramAccess)
+    await expect(handler(event, {})).resolves.toBe(true)
+    expect(TELEGRAM_ACCESS_URL).toBe('https://t.me/getcrtools_bot?startapp=windows')
+    expect(openExternal).toHaveBeenCalledWith(TELEGRAM_ACCESS_URL)
+    expect(assertSender).toHaveBeenCalledWith(event.sender, event.senderFrame.url, 'auth')
+    await expect(handler(event, { url: 'https://example.org' })).rejects.toThrow()
+    expect(openExternal).toHaveBeenCalledOnce()
+    openExternal.mockRejectedValueOnce(new Error('no browser'))
+    await expect(handler(event, {})).resolves.toBe(false)
   })
 
   it('rejects untrusted senders before registration', async () => {

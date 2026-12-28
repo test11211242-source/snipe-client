@@ -43,16 +43,18 @@ test('built Windows auth opens login first and asks for a key only during regist
       timeout: 30_000,
     })
     const page = await application.firstWindow()
-    await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Вход' })).toBeVisible()
     await expect(page.getByLabel('Ключ приглашения')).toHaveCount(0)
-    await expect(page.getByText(/Уже есть аккаунт на телефоне или сайте/)).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Получить доступ в Telegram' }),
+    ).toBeVisible()
     const view = await page.evaluate(() => window.crToolsAuth.getView())
     expect(view).toEqual({ state: 'UNAUTHENTICATED', user: null, error: null })
     const keys = await page.evaluate(() => Object.keys(window.crToolsAuth))
     expect(keys).toContain('resetLogin')
     expect(keys).not.toContain('checkInvite')
     expect(keys).not.toContain('activateInvite')
-    await page.getByRole('button', { name: 'Регистрация', exact: true }).click()
+    await page.getByRole('button', { name: 'У меня есть ключ', exact: true }).click()
     await expect(page.getByLabel('Почта')).toBeVisible()
     await expect(page.getByLabel('Имя пользователя')).toBeVisible()
     await expect(page.getByLabel('Пароль', { exact: true })).toBeVisible()
@@ -64,7 +66,7 @@ test('built Windows auth opens login first and asks for a key only during regist
     await page.getByLabel('Ключ приглашения').fill(' test_key-123 ')
     await page.getByRole('button', { name: 'Создать аккаунт', exact: true }).click()
     await expect(page.getByText(/Ключ — от 8 до 50 символов/)).toHaveCount(0)
-    await page.getByRole('button', { name: 'Вход', exact: true }).click()
+    await page.getByRole('button', { name: 'Уже есть аккаунт', exact: true }).click()
     await expect(page.getByLabel('Ключ приглашения')).toHaveCount(0)
     await expect(page.getByLabel('Имя пользователя')).toHaveCount(0)
   } finally {

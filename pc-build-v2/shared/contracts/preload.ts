@@ -147,6 +147,7 @@ export interface CrToolsAuthApi {
   resetLogin: () => Promise<AuthView>
   login: (payload: LoginPayload) => Promise<AuthView>
   register: (payload: RegisterPayload) => Promise<AuthView>
+  openTelegramAccess: () => Promise<boolean>
   getUpdateView: () => Promise<UpdateView>
   checkForUpdate: () => Promise<UpdateView>
   downloadUpdate: () => Promise<UpdateView>

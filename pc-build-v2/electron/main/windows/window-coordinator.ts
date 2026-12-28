@@ -383,7 +383,7 @@ export class WindowCoordinator {
     const renderer = this.getRenderer('auth.html')
     const bounds = fitWindowBounds(
       screen.getPrimaryDisplay().workArea,
-      { width: 480, height: 640 },
+      { width: 480, height: 720 },
       { width: 420, height: 360 },
     )
     const window = new BrowserWindow({

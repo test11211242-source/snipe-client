@@ -1317,6 +1317,7 @@ if (fixture.authWindow) {
     resetLogin: reply,
     login: reply,
     register: reply,
+    openTelegramAccess: () => Promise.resolve(auth.linkOpens !== false),
     getUpdateView: ok(auth.update ?? data.update),
     checkForUpdate: ok(auth.update ?? data.update),
     downloadUpdate: () => new Promise(() => undefined),

@@ -120,7 +120,7 @@ test('built app isolates auth, chrome, tray, overlay sizing and restart bounds',
     application = await launch()
     const running = application
     const auth = await application.firstWindow({ timeout: 20_000 })
-    await expect(auth.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    await expect(auth.getByRole('heading', { name: 'Вход' })).toBeVisible()
     await auth.getByLabel('Почта').fill('fixture@example.invalid')
     await auth.getByLabel('Пароль', { exact: true }).fill('synthetic-only-password')
     await auth.getByRole('button', { name: 'Войти', exact: true }).click()

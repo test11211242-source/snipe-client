@@ -19,7 +19,8 @@ export const LoginRequestSchema = z
 export const RegisterRequestSchema = z
   .object({
     email: z.email().max(254),
-    username: z.string().trim().min(2).max(50),
+    // Without a name the server picks one.
+    username: z.string().trim().min(2).max(50).optional(),
     invite_key: InviteKeySchema,
     password: z.string().min(8).max(256),
     hwid: z.string().regex(/^[a-f0-9]{64}$/),

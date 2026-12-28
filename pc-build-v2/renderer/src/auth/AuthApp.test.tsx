@@ -47,6 +47,7 @@ interface AuthBridge {
   resetLogin: Mock
   login: Mock
   register: Mock
+  openTelegramAccess: Mock
   getUpdateView: Mock
   checkForUpdate: Mock
   downloadUpdate: Mock
@@ -67,6 +68,7 @@ function installAuth(
     resetLogin: vi.fn(() => Promise.resolve(unauthenticated)),
     login: vi.fn(() => Promise.resolve(unauthenticated)),
     register: vi.fn(() => Promise.resolve(unauthenticated)),
+    openTelegramAccess: vi.fn(() => Promise.resolve(true)),
     getUpdateView: vi.fn(() => Promise.resolve(update)),
     checkForUpdate: vi.fn(() => Promise.resolve(update)),
     downloadUpdate: vi.fn(() => Promise.resolve(update)),
@@ -105,7 +107,7 @@ describe('auth window: bootstrap', () => {
     installAuth(unauthenticated, idle, { getView })
     render(<AuthApp />)
     expect(await screen.findByText('Проверяем вход')).toBeVisible()
-    expect(await screen.findByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Вход' })).toBeVisible()
     expect(getView.mock.calls.length).toBeGreaterThanOrEqual(3)
   })
 
@@ -125,7 +127,7 @@ describe('auth window: bootstrap', () => {
     expect(screen.getByText('Нет связи')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
     await waitFor(() => expect(bridge.retryBootstrap).toHaveBeenCalledTimes(1))
-    expect(await screen.findByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Вход' })).toBeVisible()
   })
 
   it('offers only a fresh login when the failure is not retryable', async () => {
@@ -159,7 +161,7 @@ describe('auth window: bootstrap', () => {
     ).toBeVisible()
     expect(screen.getByText(message)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Войти в другой аккаунт' }))
-    expect(await screen.findByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Вход' })).toBeVisible()
     expect(screen.queryByText(message)).toBeNull()
     expect(bridge.resetLogin).toHaveBeenCalledOnce()
   })
@@ -169,7 +171,7 @@ describe('auth window: login and registration', () => {
   it('signs in with email and password only, after checking the fields', async () => {
     const bridge = installAuth(unauthenticated)
     render(<AuthApp />)
-    await screen.findByRole('heading', { name: 'С возвращением' })
+    await screen.findByRole('heading', { name: 'Вход' })
     expect(screen.queryByLabelText('Ключ приглашения')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Войти' }))
     expect(await screen.findByText('Нужна запись вида name@mail.ru')).toBeVisible()
@@ -190,9 +192,9 @@ describe('auth window: login and registration', () => {
   it('registers with the invite key and validates it first', async () => {
     const bridge = installAuth(unauthenticated)
     render(<AuthApp />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Регистрация' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'У меня есть ключ' }))
     expect(
-      await screen.findByRole('heading', { name: 'Создание аккаунта' }),
+      await screen.findByRole('heading', { name: 'Регистрация по ключу' }),
     ).toBeVisible()
     type('Почта', 'operator@example.com')
     type('Имя пользователя', 'o')
@@ -220,6 +222,50 @@ describe('auth window: login and registration', () => {
     )
   })
 
+  it('registers without a name and returns to login', async () => {
+    const bridge = installAuth(unauthenticated)
+    render(<AuthApp />)
+    fireEvent.click(await screen.findByRole('button', { name: 'У меня есть ключ' }))
+    expect(screen.queryByRole('button', { name: /Telegram/ })).toBeNull()
+    type('Почта', 'operator@example.com')
+    type('Ключ приглашения', 'test_key-123')
+    type('Пароль', 'password123')
+    fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
+    await waitFor(() =>
+      expect(bridge.register).toHaveBeenCalledWith({
+        email: 'operator@example.com',
+        password: 'password123',
+        inviteKey: 'test_key-123',
+      }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Уже есть аккаунт' }))
+    expect(screen.getByRole('heading', { name: 'Вход' })).toBeVisible()
+    expect(field('Почта')).toHaveValue('operator@example.com')
+  })
+
+  it('sends people without an account to Telegram and helps when the link fails', async () => {
+    const bridge = installAuth(unauthenticated, idle, {
+      openTelegramAccess: vi
+        .fn()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false)
+        .mockRejectedValueOnce(new Error('IPC rejected'))
+        .mockResolvedValue(true),
+    })
+    render(<AuthApp />)
+    const link = await screen.findByRole('button', { name: 'Получить доступ в Telegram' })
+    fireEvent.click(link)
+    await waitFor(() => expect(bridge.openTelegramAccess).toHaveBeenCalledOnce())
+    expect(screen.queryByText('Ссылка не открылась')).toBeNull()
+    fireEvent.click(link)
+    expect(await screen.findByText(/@getcrtools_bot/)).toBeVisible()
+    fireEvent.click(link)
+    await waitFor(() => expect(bridge.openTelegramAccess).toHaveBeenCalledTimes(3))
+    fireEvent.click(link)
+    await waitFor(() => expect(screen.queryByText('Ссылка не открылась')).toBeNull())
+    expect(bridge.login).not.toHaveBeenCalled()
+  })
+
   it('keeps everything typed after a failed attempt and shows what to do', async () => {
     const bridge = installAuth(unauthenticated, idle, {
       login: vi.fn(() =>
@@ -227,7 +273,7 @@ describe('auth window: login and registration', () => {
       ),
     })
     render(<AuthApp />)
-    await screen.findByRole('heading', { name: 'С возвращением' })
+    await screen.findByRole('heading', { name: 'Вход' })
     type('Почта', 'operator@example.com')
     type('Пароль', 'wrong-password')
     fireEvent.click(screen.getByRole('button', { name: 'Войти' }))
@@ -247,7 +293,7 @@ describe('auth window: login and registration', () => {
       .mockResolvedValue(unauthenticated)
     installAuth(unauthenticated, idle, { login })
     render(<AuthApp />)
-    await screen.findByRole('heading', { name: 'С возвращением' })
+    await screen.findByRole('heading', { name: 'Вход' })
     type('Почта', 'operator@example.com')
     type('Пароль', 'password123')
     fireEvent.click(screen.getByRole('button', { name: 'Войти' }))
@@ -267,13 +313,13 @@ describe('auth window: login and registration', () => {
     render(<AuthApp />)
     expect(await screen.findByText('Вы вышли из аккаунта')).toBeVisible()
     expect(screen.getAllByText(message)).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Вход' })).toBeVisible()
   })
 
   it('reveals the password only on request', async () => {
     installAuth(unauthenticated)
     render(<AuthApp />)
-    await screen.findByRole('heading', { name: 'С возвращением' })
+    await screen.findByRole('heading', { name: 'Вход' })
     expect(field('Пароль')).toHaveAttribute('type', 'password')
     fireEvent.click(screen.getByRole('button', { name: 'Показать пароль' }))
     expect(field('Пароль')).toHaveAttribute('type', 'text')
@@ -332,7 +378,7 @@ describe('auth window: updates', () => {
     const bridge = installAuth(unauthenticated, available)
     render(<AuthApp />)
     expect(await screen.findByText('Доступна версия 1.1.0')).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Вход' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Скачать' }))
     await waitFor(() => expect(bridge.downloadUpdate).toHaveBeenCalledOnce())
   })

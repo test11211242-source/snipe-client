@@ -774,7 +774,7 @@ describe('WindowCoordinator auth shell', () => {
     await coordinator.ensureAuthWindow()
     expect(electronMocks.browserWindowConstructed.mock.calls[1]?.[0]).toMatchObject({
       width: 480,
-      height: 640,
+      height: 720,
     })
   })
   it('review regression #9 defers hidden saved maximization until the first show', async () => {

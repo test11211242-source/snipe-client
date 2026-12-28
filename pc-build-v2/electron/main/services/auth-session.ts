@@ -194,7 +194,7 @@ export class AuthSession {
 
   async register(
     email: string,
-    username: string,
+    username: string | undefined,
     password: string,
     inviteKey: string,
   ): Promise<AuthView> {

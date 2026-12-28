@@ -6,9 +6,11 @@ import {
   EmptyPayloadSchema,
   LoginPayloadSchema,
   MAIN_NETWORK_IPC_CHANNELS,
+  OpenedResultSchema,
   RealtimeStatusResultSchema,
   RegisterPayloadSchema,
 } from '../../../shared/contracts/auth-ipc'
+import { TELEGRAM_ACCESS_URL } from '../../../shared/domains'
 import type { StructuredLogger } from '../infrastructure/structured-logger'
 import type { AuthSession } from '../services/auth-session'
 import type { WebSocketSession } from '../services/websocket-session'
@@ -20,6 +22,7 @@ interface AuthNetworkIpcDependencies {
   logger: StructuredLogger
   auth: AuthSession
   realtime: WebSocketSession
+  openExternal: (url: string) => Promise<void>
 }
 
 function verifySender(
@@ -67,6 +70,18 @@ export function registerAuthNetworkIpc(
         payload.inviteKey,
       ),
     )
+  })
+  // The renderer only asks; the address is fixed here.
+  ipcMain.handle(AUTH_IPC_CHANNELS.openTelegramAccess, async (event, rawPayload) => {
+    verifySender(event, dependencies.windows, 'auth')
+    EmptyPayloadSchema.parse(rawPayload)
+    try {
+      await dependencies.openExternal(TELEGRAM_ACCESS_URL)
+      return OpenedResultSchema.parse(true)
+    } catch (error) {
+      dependencies.logger.warn('Telegram link did not open', { error })
+      return OpenedResultSchema.parse(false)
+    }
   })
   ipcMain.handle(MAIN_NETWORK_IPC_CHANNELS.getAuthView, (event, rawPayload) => {
     verifySender(event, dependencies.windows, 'main')
