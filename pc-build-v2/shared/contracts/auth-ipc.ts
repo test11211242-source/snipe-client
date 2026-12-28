@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { AuthViewSchema } from '../models/auth'
+import { AuthViewSchema, EmailSchema } from '../models/auth'
 import { RealtimeStatusSchema } from '../models/network'
 import { InviteKeySchema } from './server'
 
@@ -27,13 +27,13 @@ export const RealtimeStatusResultSchema = RealtimeStatusSchema
 
 export const LoginPayloadSchema = z
   .object({
-    email: z.email().max(254),
+    email: EmailSchema,
     password: z.string().min(1).max(256),
   })
   .strict()
 export const RegisterPayloadSchema = z
   .object({
-    email: z.email().max(254),
+    email: EmailSchema,
     username: z.string().trim().min(2).max(50).optional(),
     inviteKey: InviteKeySchema,
     password: z.string().min(8).max(256),

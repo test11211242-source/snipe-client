@@ -1,6 +1,6 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
 
-import type { AuthView } from '../../../shared/models/auth'
+import { EmailSchema, type AuthView } from '../../../shared/models/auth'
 import type { ApiErrorCode } from '../../../shared/errors/api-error'
 import {
   Banner,
@@ -47,7 +47,6 @@ const HINTS: Partial<Record<ApiErrorCode, string>> = {
   SECRET_INVALID: 'Войдите заново: сохранённый вход прочитать не удалось.',
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const INVITE = /^[A-Za-z0-9_-]{8,50}$/
 
 function ipcErrorView(): AuthView {
@@ -65,7 +64,7 @@ function ipcErrorView(): AuthView {
 
 function validate(mode: FormMode, drafts: Drafts): FieldErrors {
   const errors: FieldErrors = {}
-  if (!EMAIL.test(drafts.email.trim()) || drafts.email.length > 254)
+  if (!EmailSchema.safeParse(drafts.email).success)
     errors.email = 'Нужна запись вида name@mail.ru'
   if (mode === 'register') {
     const name = drafts.username.trim()

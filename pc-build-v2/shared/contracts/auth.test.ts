@@ -35,6 +35,27 @@ describe('auth boundary contracts', () => {
     ).toThrow()
   })
 
+  it('takes every address the server takes and leaves the decision to it', () => {
+    const user = { id: 1, username: 'x', role: 'user' }
+    for (const email of [
+      'cr!test@example.org',
+      "o'neil@example.org",
+      'почта@пример.рф',
+    ]) {
+      expect(LoginPayloadSchema.parse({ email, password: 'x' }).email).toBe(email)
+      expect(toAuthUserView(ServerUserSchema.parse({ ...user, email })).email).toBe(email)
+    }
+    for (const email of [
+      '',
+      'a',
+      'a@b',
+      'a b@example.org',
+      '@example.org',
+      `${'a'.repeat(250)}@b.ru`,
+    ])
+      expect(LoginPayloadSchema.safeParse({ email, password: 'x' }).success).toBe(false)
+  })
+
   it('rejects unknown IPC fields and unsupported server roles', () => {
     expect(() =>
       LoginPayloadSchema.parse({ email: 'a@example.com', password: 'x', hwid: 'hidden' }),

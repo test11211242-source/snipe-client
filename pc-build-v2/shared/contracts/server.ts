@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { UserRoleSchema, type AuthUserView } from '../models/auth'
+import { EmailSchema, UserRoleSchema, type AuthUserView } from '../models/auth'
 
 export const InviteKeySchema = z
   .string()
@@ -11,14 +11,14 @@ export const InviteKeySchema = z
 
 export const LoginRequestSchema = z
   .object({
-    email: z.email().max(254),
+    email: EmailSchema,
     password: z.string().min(1).max(256),
     hwid: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict()
 export const RegisterRequestSchema = z
   .object({
-    email: z.email().max(254),
+    email: EmailSchema,
     // Without a name the server picks one.
     username: z.string().trim().min(2).max(50).optional(),
     invite_key: InviteKeySchema,
@@ -38,7 +38,7 @@ export const ServerUserSchema = z
   .object({
     id: z.union([z.number().int().nonnegative(), z.string().min(1).max(128)]),
     username: z.string().min(1).max(100),
-    email: z.email().max(254),
+    email: EmailSchema,
     role: UserRoleSchema,
     roles: z.array(UserRoleSchema).max(16).optional(),
   })

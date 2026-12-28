@@ -2,6 +2,13 @@ import { z } from 'zod'
 
 import { ApiErrorSchema } from '../errors/api-error'
 
+/** The server decides which addresses exist; a stricter rule here would refuse its own accounts. */
+export const EmailSchema = z
+  .string()
+  .trim()
+  .max(254)
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
+
 export const UserRoleSchema = z.enum(['user', 'premium', 'admin', 'streamer'])
 
 export const AuthUserViewSchema = z
@@ -12,7 +19,7 @@ export const AuthUserViewSchema = z
       .max(128)
       .regex(/^[A-Za-z0-9._:-]+$/),
     username: z.string().min(1).max(100),
-    email: z.email().max(254),
+    email: EmailSchema,
     role: UserRoleSchema,
     roles: z.array(UserRoleSchema).min(1).max(4),
   })
