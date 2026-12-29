@@ -195,6 +195,37 @@ describe('UpdateService', () => {
     })
   })
 
+  it('accepts the manifest of its own version from another address after an update', async () => {
+    const userData = await temporaryDirectory()
+    const artifact = Buffer.from('release')
+    const before = await service(route(signedManifest(artifact, {}, '2.0.0'), artifact), {
+      userDataPath: userData,
+    })
+    await before.check()
+    await expect(before.download()).resolves.toMatchObject({ state: 'READY' })
+
+    // 0.1.35 trusted the manifest of the old address; its other URL gives another digest.
+    const path = join(userData, 'update-trust.v1.json')
+    const trust = JSON.parse(await fileSystem.readFile(path, 'utf8')) as object
+    const manifestSha512 = createHash('sha512').update('old address').digest('base64')
+    await fileSystem.writeFile(path, JSON.stringify({ ...trust, manifestSha512 }))
+    const responses = route(signedManifest(artifact, {}, '2.0.0'), artifact)
+
+    const updated = await service(responses, {
+      userDataPath: userData,
+      currentVersion: '2.0.0',
+    })
+    await expect(updated.check()).resolves.toMatchObject({
+      state: 'UP_TO_DATE',
+      error: null,
+    })
+    const notUpdated = await service(responses, { userDataPath: userData })
+    await expect(notUpdated.check()).resolves.toMatchObject({
+      state: 'FAILED',
+      error: { code: 'MANIFEST_VERSION_CONFLICT' },
+    })
+  })
+
   it('rejects malicious redirect origin and path', async () => {
     for (const location of [
       'https://evil.example/downloads/v2/manifest.json',

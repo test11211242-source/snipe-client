@@ -287,7 +287,7 @@ export class UpdateService {
         this.dependencies.crypto.verify,
       )
       if (generation !== this.#generation || this.#stopped) return this.getView()
-      await this.verifyTrustedManifest(result.manifest)
+      await this.verifyTrustedManifest(result.manifest, result.updateAvailable)
       if (generation !== this.#generation) return this.getView()
       if (!result.updateAvailable) {
         this.setView({ state: 'UP_TO_DATE', error: null })
@@ -566,7 +566,10 @@ export class UpdateService {
     }
   }
 
-  private async verifyTrustedManifest(manifest: SignedUpdateManifest): Promise<void> {
+  private async verifyTrustedManifest(
+    manifest: SignedUpdateManifest,
+    updateAvailable: boolean,
+  ): Promise<void> {
     const trusted = await this.loadTrustState()
     if (trusted !== null) {
       const comparison = compareSemver(manifest.version, trusted.version)
@@ -576,7 +579,13 @@ export class UpdateService {
           'Update metadata is older than a previously trusted release',
         )
       }
-      if (comparison === 0 && this.manifestDigest(manifest) !== trusted.manifestSha512) {
+      // One release has a manifest per address, so a program that has just moved to the new
+      // address sees another digest of the version it already runs. Nothing would be installed.
+      if (
+        updateAvailable &&
+        comparison === 0 &&
+        this.manifestDigest(manifest) !== trusted.manifestSha512
+      ) {
         throw new UpdateValidationError(
           'MANIFEST_VERSION_CONFLICT',
           'Update metadata conflicts with a previously trusted release',

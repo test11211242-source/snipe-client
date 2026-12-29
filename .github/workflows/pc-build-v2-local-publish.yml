@@ -94,6 +94,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Check the delivery scripts with real Linux tools
+        run: npm run test:shell
+
       - name: Receive the installer already built on the owner's Windows PC
         shell: bash
         env:

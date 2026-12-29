@@ -258,10 +258,20 @@ class PublisherTests(unittest.TestCase):
 
     def test_workflows_work_in_a_private_repository_on_the_free_plan(self):
         workflows = Path(__file__).parents[3] / ".github/workflows"
-        for name in ("pc-build-v2-local-publish.yml", "pc-build-v2-release.yml", "build-and-publish.yml"):
+        for name in ("pc-build-v2-local-publish.yml", "build-and-publish.yml"):
             source = (workflows / name).read_text("utf-8")
             self.assertNotRegex(source, r"(?m)^\s+environment:")
             self.assertEqual(source.count("upload-artifact@"), source.count("retention-days: 1"), name)
+
+    def test_only_one_workflow_can_publish_v2(self):
+        repository = Path(__file__).parents[3]
+        signing = [path.name for path in (repository / ".github/workflows").iterdir()
+                   if "CR_TOOLS_V2_UPDATE_PRIVATE_KEY_B64" in path.read_text("utf-8")
+                   or "promote-update.sh" in path.read_text("utf-8")]
+        self.assertEqual(signing, [publisher.WORKFLOW])
+        self.assertIn("scripts/update-addresses.json",
+                      (repository / ".github/workflows" / publisher.WORKFLOW).read_text("utf-8"))
+        self.assertFalse((repository / "pc-build-v2/publish-update.sh").exists())
 
     def test_no_shell_is_used_for_npm(self):
         runner = publisher.Runner(Path("."), Path("unused.log"))

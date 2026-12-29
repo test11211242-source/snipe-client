@@ -79,8 +79,9 @@ not create a different build with the same version. Failure output includes the
 stage and local log path; successful logs are removed.
 
 The signing-only workflow must be merged to `main` once before the first local
-publication. It uses the same repository secrets as the existing publisher. The legacy Bash publisher below remains available for
-the old hosted-build process; it is not the local Windows entry point.
+publication. This is the only way to publish V2. The Bash publisher and its hosted-build workflow
+`pc-build-v2-release.yml` were removed: they signed for the new address only and ignored
+`scripts/update-addresses.json`.
 
 ## Trust Model
 
@@ -143,7 +144,7 @@ Environment: on Free it exists only for public repositories. The five values abo
 Actions secrets; the workflow and the server promoter both enforce `main`.
 
 - Actions minutes are paid from the monthly $12 of the Free plan. One publication takes two short
-  Linux jobs, about two cents. The hosted `pc-build-v2-release.yml` also uses a Windows runner.
+  Linux jobs, about two cents.
 - Actions artifacts share 500 MB. The publication keeps only the signed manifests there; the
   installer travels in a draft release, which is not an Actions artifact.
 - Clients never contact GitHub. They read the manifest and installer from the update server.
@@ -214,7 +215,7 @@ node scripts/tests/rehearse-update.mjs --from <9.0.1.exe> --to <9.0.2.exe> --pub
 The rehearsal runs the workflow's own scripts against a local folder with a throw-away key, then
 installs, updates and removes "CR Tools V2 Test". It needs port 80 free on 127.0.0.1.
 
-## Static Route And Upgrade Fixture
+## Static Route
 
 `https://updates.crtools.xyz/downloads/v2/` is a static, read-only mapping to
 `/var/lib/crtools-updates/downloads/v2/`, served by the crtools.xyz gateway (`ops/gateway` in the
@@ -227,97 +228,14 @@ its lock, high-water record, and prepared manifest non-public.
 A published release keeps the 3 newest installers, the one the manifest names, and the 0.1.18
 fixture if it is present; `promote-update.sh` removes the rest after the manifest commits.
 
-The install-over-existing gate in the hosted `pc-build-v2-release.yml` downloads a pinned fixture
-from `https://updates.crtools.xyz/downloads/v2/CR_Tools_V2_Setup_0.1.18.exe`, then verifies the
-exact 159201176-byte size and SHA-512 in `Test-InstallerUpgrade.ps1`. That fixture is no longer on
-the server (404, checked 01.11.2026), so this gate fails and that workflow cannot deploy until it
-is pinned to another installer. The one-command publisher below does not use it. GitHub is not
-permanent release storage. Every workflow artifact has one-day retention and exists only to pass
-files between jobs and return the just-built installer to the publisher.
+Every workflow artifact has one-day retention and exists only to pass files between jobs. GitHub is
+not permanent release storage: durable installers and manifests stay on the update server.
 
-## One-command Publisher
-
-Run from `pc-build-v2`:
-
-```bash
-./publish-update.sh
-```
-
-The default interactive choice is `release`. The publisher checks the public manifest and either
-reuses an unpublished package version or offers patch/minor/major. It runs all local gates, stages
-only the V2 allowlist, commits, pushes `main` without placing the token in the remote URL, dispatches
-the correlated workflow, waits, verifies the result, and downloads the installer locally.
-Explicit forms are:
-
-```bash
-./publish-update.sh test 0.2.0
-./publish-update.sh release 0.2.0
-./publish-update.sh release 0.2.0 --critical
-./publish-update.sh release --plan
-```
-
-The publisher enables first-release bootstrap automatically when the public manifest is absent.
-The server permits it only when `manifest.json`, the durable `.high-water.v1.json`, and artifacts
-other than the exact pinned `0.1.18` fixture are absent. Bootstrap cannot reset release history.
-
-`test` performs the same selective validation, commit, and push but dispatches with deployment
-disabled. It waits for the UUID-correlated run and downloads the installer into
-`pc-build-v2/published/<version>/run-<id>/`. It never reads signing or deployment secrets and does
-not publish an update. The hosted runner's GUI observation is diagnostic in this mode: a failure
-does not block the installer artifact, but the publisher prints a mandatory manual Windows launch
-warning. The same rule applies to the hosted install-over-existing check.
-
-`release` verifies all required repository secret names, requires the literal `PUBLISH`
-confirmation, makes the selective release commit, verifies the pushed SHA, signs and deploys,
-verifies the remote hash and public HTTPS files with bounded retries, then downloads the released
-installer locally. Unlike `test`, a packaged GUI or install-over-existing failure blocks release.
-
-The publisher never reads `pc-build/.env`. On the first interactive run it securely prompts for a
-fine-grained token and can store it with mode `600`. Alternatively, authenticate with
-`GH_TOKEN`/`GITHUB_TOKEN`, or create `~/.config/cr-tools-v2/publisher.env` containing only:
-
-```text
-GH_TOKEN=github_pat_...
-```
-
-Set the file mode to `600`. The token needs `Contents` read/write, `Actions` read/write, and
-`Secrets` read access. The GitHub API exposes only secret metadata and names during preflight,
-never secret values. Git push uses a temporary askpass helper; the token is not placed in the git
-remote URL or a command argument.
-
-## Release
-
-1. Change the V2 code, then run `./publish-update.sh`. Review the selected mode/version and type
-   `PUBLISH`; the publisher handles package metadata, gates, selective commit, and push.
-2. Alternatively, manually dispatch `CR Tools V2 Windows release` from
-   `main` with that version, a unique lowercase UUID `correlation_id`, the critical flag,
-   `deploy=true`, and normally `bootstrap=false`.
-3. The workflow uses Node 22 and `npm ci`, then gates lint, typecheck, Vitest, Python tests,
-   shell promotion tests, production npm dependencies plus an explicit dev-advisory allowlist,
-   portable Python runtime validation, unpacked NSIS build, packaged Electron security smoke,
-   unsigned installer build, and a silent NSIS install-over-existing check from the pinned 0.1.18
-   artifact into a path containing spaces. The target installer receives no `/D` override, so the
-   test verifies real existing-install discovery. The fresh production job then signs and
-   self-verifies the schema v1 manifest.
-4. Confirm the artifact is exactly `CR_Tools_V2_Setup_<version>.exe`. GitHub copies expire after
-   one day; durable installer and manifest files remain on the existing update server.
-5. Deployment uploads UUID-suffixed staging files. Under a server-side lock, it validates the
-   complete strict schema-v1 shape, installer size/hash, complete manifest digest, current manifest,
-   and durable high-water state. It first moves only the immutable installer into place. The
-   workflow downloads that public URL and verifies SHA-512 before a second locked phase renames
-   `manifest.json` and advances `.high-water.v1.json`. Same-version conflicting content and
-   non-monotonic versions are refused; retrying identical content is a no-op.
-
-Final public manifest verification runs in the separate `verify-production` job using the exact
-installer and signed-manifest artifacts from the same workflow run. If only that job fails because
-of a transient network/cache issue, use GitHub's **Re-run failed jobs** action; do not dispatch a
-new same-version build. The promoter retains a commit-intent manifest until manifest and high-water
-state agree, so an interrupted commit can complete safely on retry.
-
-The workflow cannot deploy if an earlier test/build/signing step fails. Production is code-gated
-to `main`. The workflow verifies that production
-input matches the package version committed by the publisher. The workflow itself does not create
-a GitHub release or source commit.
+The delivery runs in two phases under a server-side lock. The first validates the strict schema-v1
+manifest, installer size and hash and the durable high-water state, and moves only the installer
+into place. The workflow downloads the public URL and compares SHA-512 before the second phase
+renames `manifest.json` and advances `.high-water.v1.json`. The publisher requests bootstrap by
+itself when the public manifest is absent; bootstrap cannot reset release history.
 
 ## Verification
 

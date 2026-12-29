@@ -552,8 +552,8 @@ Both the authenticated main renderer and the unauthenticated auth renderer recei
 typed update commands. This lets a user install a login-compatibility update without exposing the
 main preload surface. After a newer manifest's installer is downloaded and passes exact size and
 SHA-512 checks, the client atomically persists its highest trusted version and complete manifest
-digest. It rejects lower versions or changed signed metadata for that version on the same
-installation.
+digest. It rejects lower versions, and changed signed metadata for that version while it is not
+installed yet. For the version that already runs, another address may have its own manifest.
 
 Schema version 1 remains unchanged so already-built 0.1.18 clients can consume the next release.
 The local version floor and monotonic deployment checks reduce replay risk, but they are not a
@@ -568,11 +568,9 @@ Authenticode certificate, so SmartScreen can show an unavoidable "Unknown publis
 Neither the Ed25519 manifest nor electron-builder executable resource editing would remove
 that warning.
 
-After changing V2 code, run `./publish-update.sh`. It selects or reuses the release version, runs
-all gates, stages only the V2 allowlist, commits, securely pushes `main`, dispatches the correlated
-Windows workflow, and downloads the verified result. Release mode signs and publishes only after
-the explicit `PUBLISH` confirmation. GitHub artifacts expire after one day; durable installers and
-the manifest stay on the existing update server. See `docs/RELEASE_RUNBOOK.md` for key rotation,
+Releases come only from `publish-update.cmd` on the owner's Windows PC: it builds and checks there,
+and GitHub signs and delivers that exact installer. Durable installers and the manifest stay on the
+update server. See `docs/RELEASE_RUNBOOK.md` for key rotation,
 artifact verification, deployment, and rollback procedures.
 
 ## Remaining Release Gates
