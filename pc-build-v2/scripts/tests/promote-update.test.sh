@@ -4,12 +4,14 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/windows-tools.sh"
 PROMOTER="$SCRIPT_DIR/../promote-update.sh"
 TEST_ROOT="$(mktemp -d)"
 STAGING_ID='29d970c1-fc4f-4bea-a767-8f108d3b8739'
 
 cleanup() {
   rm -rf -- "$TEST_ROOT"
+  remove_windows_tools
 }
 trap cleanup EXIT
 
@@ -93,10 +95,29 @@ stage_release '1.0.0' 'first'
 [[ "$(promote prepare '1.0.0' 'first' --bootstrap)" == 'PREPARED' ]]
 [[ ! -e "$TEST_ROOT/manifest.json" ]]
 [[ "$(<"$TEST_ROOT/CR_Tools_V2_Setup_1.0.0.exe")" == 'first' ]]
-[[ "$(stat -c '%a' "$TEST_ROOT/CR_Tools_V2_Setup_1.0.0.exe")" == 644 ]]
-[[ "$(promote commit '1.0.0' 'first' --bootstrap)" == 'PROMOTED' ]]
-[[ "$(stat -c '%a' "$TEST_ROOT/manifest.json")" == 644 ]]
-[[ "$(stat -c '%a' "$TEST_ROOT/.high-water.v1.json")" == 600 ]]
+has_mode "$TEST_ROOT/CR_Tools_V2_Setup_1.0.0.exe" 644
+# The job died after the manifest and before the high-water record; its re-run finishes it.
+if CR_TOOLS_PROMOTION_FAILPOINT=after-manifest promote commit '1.0.0' 'first' --bootstrap >/dev/null 2>&1; then
+  printf 'Expected the commit failpoint to interrupt the first promotion.\n' >&2
+  exit 1
+fi
+[[ ! -e "$TEST_ROOT/.high-water.v1.json" ]]
+stage_release '1.0.0' 'first'
+[[ "$(promote prepare '1.0.0' 'first' --bootstrap)" == 'ALREADY_CURRENT' ]]
+has_mode "$TEST_ROOT/manifest.json" 644
+has_mode "$TEST_ROOT/.high-water.v1.json" 600
+
+stage_release '1.0.0' 'first'
+[[ "$(promote prepare '1.0.0' 'first' --bootstrap)" == 'ALREADY_CURRENT' ]]
+for attempt in '1.0.0 changed' '1.1.0 second' '0.9.0 older'; do
+  version="${attempt%% *}" content="${attempt#* }"
+  stage_release "$version" "$content"
+  if promote prepare "$version" "$content" --bootstrap >/dev/null 2>&1; then
+    printf 'Expected bootstrap over a published version to fail: %s\n' "$attempt" >&2
+    exit 1
+  fi
+  [[ "$(<"$TEST_ROOT/CR_Tools_V2_Setup_1.0.0.exe")" == 'first' ]]
+done
 
 stage_release '1.0.0' 'first'
 [[ "$(promote prepare '1.0.0' 'first')" == 'ALREADY_CURRENT' ]]

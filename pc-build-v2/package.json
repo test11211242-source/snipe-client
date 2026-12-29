@@ -12,7 +12,7 @@
     "lint": "eslint . && prettier --check .",
     "audit:release": "node scripts/verify-npm-audit.mjs",
     "test": "vitest run",
-    "test:shell": "bash scripts/tests/promote-update.test.sh && bash scripts/tests/publish-update-plan.test.sh",
+    "test:shell": "bash scripts/tests/promote-update.test.sh && bash scripts/tests/deploy-release.test.sh && bash scripts/tests/publish-update-plan.test.sh",
     "test:e2e:windows": "playwright test --config playwright.config.ts",
     "test:python": "node scripts/test-python.mjs",
     "test:publisher": "python -m unittest discover -s scripts/tests -p test_publish_update.py",

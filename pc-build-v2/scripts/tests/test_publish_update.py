@@ -1,5 +1,7 @@
+from contextlib import redirect_stdout
 from datetime import date
 import importlib.util
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -105,9 +107,128 @@ class PublisherTests(unittest.TestCase):
                 publisher.verify_public_artifact(receipt)
             download.assert_not_called()
 
-    def test_old_domain_gets_releases_only_while_it_exists(self):
-        self.assertTrue(publisher.old_domain_is_served(date(2027, 1, 23)))
-        self.assertFalse(publisher.old_domain_is_served(date(2027, 1, 24)))
+    def setting(self, value):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        (root / "scripts").mkdir()
+        (root / publisher.OLD_DOMAIN_SETTING).write_text(json.dumps(value), "utf-8")
+        return root
+
+    def test_only_the_setting_ends_publication_to_the_old_domain(self):
+        on, off = self.setting({"oldDomain": "on"}), self.setting({"oldDomain": "off"})
+        self.assertTrue(publisher.old_domain_is_served(on, date(2027, 1, 23)))
+        with self.assertRaisesRegex(publisher.PublishError, "old-domain off"):
+            publisher.old_domain_is_served(on, date(2027, 1, 24))
+        self.assertFalse(publisher.old_domain_is_served(off, date(2027, 1, 10)))
+        self.assertFalse(publisher.old_domain_is_served(off, date(2027, 2, 1)))
+        for broken in ({}, {"oldDomain": False}, {"oldDomain": "on", "other": 1}, []):
+            with self.subTest(broken=broken), self.assertRaises(publisher.PublishError):
+                publisher.old_domain_is_served(self.setting(broken), date(2027, 1, 10))
+        publisher.old_domain_setting(publisher.ROOT)
+
+    def release(self, root, fetch, mode="release", version=None, today=date(2027, 1, 10), **options):
+        args = Mock(mode=mode, version=version, plan=True, yes=False, skip_e2e=False, critical=False)
+        args.configure_mock(**options)
+        (root / "package.json").write_text('{"version":"0.2.0"}', "utf-8")
+        runner = Mock(root=root)
+        runner.git.return_value = "main"
+        output = io.StringIO()
+        with patch.object(publisher, "fetch_public_manifest", side_effect=fetch), \
+                patch.object(publisher, "assert_release_source", return_value="a" * 40), \
+                patch.object(publisher, "date", wraps=date) as clock, \
+                patch.object(publisher.shutil, "which", return_value="tool"), \
+                patch.object(publisher.sys, "platform", "win32"), redirect_stdout(output):
+            clock.today.return_value = today
+            publisher.publish(args, runner)
+        return output.getvalue(), runner
+
+    def test_unavailable_old_domain_stops_the_release_and_is_not_a_finished_move(self):
+        def fetch(answer):
+            def fetched(base=publisher.PUBLIC_BASE):
+                if base != publisher.OLD_DOMAIN_BASE:
+                    return None
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+            return fetched
+        root = self.setting({"oldDomain": "on"})
+        for answer in (None, publisher.PublishError("Public update manifest returned HTTP 410."),
+                       publisher.urllib.error.URLError("timed out"), ValueError("not JSON")):
+            with self.subTest(answer=answer), \
+                    self.assertRaisesRegex(publisher.PublishError, "does not mean the move is finished"):
+                self.release(root, fetch(answer))
+        self.assertEqual(publisher.old_domain_setting(root), "on")
+        output, _ = self.release(root, fetch({"version": "0.1.35"}))
+        self.assertIn(f"{publisher.PUBLIC_BASE}, {publisher.OLD_DOMAIN_BASE}", output)
+
+    def test_after_the_switch_the_old_domain_is_never_contacted(self):
+        asked = []
+
+        def fetch(base=publisher.PUBLIC_BASE):
+            asked.append(base)
+            return {"version": "0.1.36"}
+        root = self.setting({"oldDomain": "off"})
+        for today in (date(2027, 1, 20), date(2027, 2, 1)):
+            output, _ = self.release(root, fetch, today=today)
+            self.assertNotIn("artcsworld", output)
+        self.assertEqual(set(asked), {publisher.PUBLIC_BASE})
+        state = {"bases": [publisher.PUBLIC_BASE, publisher.OLD_DOMAIN_BASE]}
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(publisher.bases_to_verify(state, root), [publisher.PUBLIC_BASE])
+
+    def test_switch_needs_the_same_release_at_both_addresses(self):
+        def manifest(version, digest="x"):
+            return {"version": version, "artifact": {"sha512": digest}}
+
+        def fetch(old, new):
+            return lambda base=publisher.PUBLIC_BASE: old if base == publisher.OLD_DOMAIN_BASE else new
+        root = self.setting({"oldDomain": "on"})
+        for old, new in [(manifest("0.1.35"), manifest("0.2.0")), (manifest("0.1.35"), None),
+                         (manifest("0.2.0"), manifest("0.2.0", "other")), (None, manifest("0.2.0"))]:
+            with self.subTest(old=old, new=new), self.assertRaises(publisher.PublishError):
+                self.release(root, fetch(old, new), "old-domain", "off")
+        same = fetch(manifest("0.2.0"), manifest("0.2.0"))
+        output, runner = self.release(root, same, "old-domain", "off")
+        self.assertIn("on -> off", output)
+        self.assertNotIn("push", str(runner.git.call_args_list))
+        # After the domain is gone nobody asks it, and it cannot be turned on again.
+        output, _ = self.release(root, None, "old-domain", "off", today=date(2027, 1, 24))
+        self.assertIn("on -> off", output)
+        with self.assertRaisesRegex(publisher.PublishError, "no longer ours"):
+            self.release(self.setting({"oldDomain": "off"}), None, "old-domain", "on", today=date(2027, 1, 24))
+
+    def test_switch_and_its_return_are_commits_on_main(self):
+        with tempfile.TemporaryDirectory() as directory:
+            origin, work = Path(directory) / "origin.git", Path(directory) / "work"
+            environment = {"GIT_CONFIG_GLOBAL": publisher.os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                           "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+                           "GIT_COMMITTER_NAME": "test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
+            with patch.dict(publisher.os.environ, environment):
+                runner = publisher.Runner(work / "pc-build-v2", Path(directory) / "log.txt")
+                if publisher.shutil.which("git.exe") is None:
+                    runner.git = lambda *args, cwd=None: runner.run(["git", *args], cwd=cwd, capture=True)
+                runner.git("init", "--quiet", "--bare", "-b", "main", str(origin), cwd=Path(directory))
+                runner.git("clone", "--quiet", str(origin), str(work), cwd=Path(directory))
+                runner.git("checkout", "--quiet", "-B", "main", cwd=work)
+                (runner.root / "scripts").mkdir(parents=True)
+                (runner.root / publisher.OLD_DOMAIN_SETTING).write_text('{ "oldDomain": "on" }\n', "utf-8")
+                runner.git("add", ".", cwd=work)
+                runner.git("commit", "--quiet", "-m", "start", cwd=work)
+                runner.git("push", "--quiet", "origin", "main", cwd=work)
+                published = {"version": "0.2.0", "artifact": {"sha512": "x"}}
+                for value in ("off", "on"):
+                    args = Mock(version=value, plan=False, yes=True)
+                    with patch.object(publisher, "fetch_public_manifest", return_value=published), \
+                            patch.object(publisher, "date", wraps=date) as clock, \
+                            redirect_stdout(io.StringIO()):
+                        clock.today.return_value = date(2027, 1, 19)
+                        publisher.switch_old_domain(args, runner)
+                    self.assertEqual(publisher.old_domain_setting(runner.root), value)
+                    self.assertEqual(runner.git("rev-parse", "HEAD", cwd=work),
+                                     runner.git("rev-parse", "main", cwd=origin))
+                    self.assertEqual(runner.git("status", "--porcelain", cwd=work), "")
+                self.assertEqual(len(runner.git("worktree", "list", cwd=work).splitlines()), 1)
 
     def test_version_is_newer_than_both_addresses(self):
         newest = publisher.newest_published([None, {"version": "0.1.35"}])

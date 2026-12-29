@@ -50,8 +50,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash -n publish-update.sh scripts/promote-update.sh scripts/tests/promote-update.test.sh scripts/tests/publish-update-plan.test.sh
+          bash -n publish-update.sh scripts/promote-update.sh scripts/deploy-release.sh scripts/tests/windows-tools.sh scripts/tests/promote-update.test.sh scripts/tests/deploy-release.test.sh scripts/tests/publish-update-plan.test.sh
           bash scripts/tests/promote-update.test.sh
+          bash scripts/tests/deploy-release.test.sh
           bash scripts/tests/publish-update-plan.test.sh
 
   build:

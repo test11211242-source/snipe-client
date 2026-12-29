@@ -159,8 +159,39 @@ Actions secrets; the workflow and the server promoter both enforce `main`.
 | test    | `updates.crtools.xyz/downloads/v2-test` | only "CR Tools V2 Test"         |
 
 `release` publishes one installer with two signed manifests, first to the new address and then to
-the old one, through 23.01.2027 (`OLD_DOMAIN_LAST_DAY`). After that date only the new one. The
-manifest time comes from the build receipt, so re-running a failed job signs identical files.
+the old one. The manifest time comes from the build receipt, so re-running a failed job signs
+identical files.
+
+### Interrupted Publication
+
+Use "Re-run failed jobs" on the same workflow run, then `publish-update.cmd resume <run id>`. The
+new address may already be live while the old one is not: the re-run finds its own manifest and
+installer there, changes nothing, and finishes the old address. This also works for the first
+publication, which runs with bootstrap. Another file under the same version, an older version, and
+bootstrap over another version are still refused.
+
+### Ending Publication To The Old Address
+
+`scripts/update-addresses.json` on `main` decides, `{ "oldDomain": "on" }` or `"off"`. Only the owner
+changes it, by command; dates and failures never do.
+
+```powershell
+publish-update.cmd old-domain
+publish-update.cmd old-domain off --plan
+publish-update.cmd old-domain off --yes
+publish-update.cmd old-domain on --yes
+```
+
+The first shows the setting. `off` first checks that both addresses serve the same last release, so
+0.1.x versions can still get it, then commits the setting and pushes `main`. `on` returns it the same
+way. After `off` neither the publisher nor the workflow contacts the old address.
+
+- Run `off` before the old address is switched off on the server, while it still answers.
+- With `on`, an old address that does not answer, returns an error or has no manifest stops the
+  release before the build. It is a failure, not a finished move.
+- From 24.01.2027 the domain is not ours. With `on` the release stops and asks for `off`, which then
+  skips the check of the old address. `on` is refused, and the delivery script refuses that address
+  in every mode, including re-runs of old jobs.
 
 Publishing does not offer Windows to new people. The site, the bot and the Mini App show it only
 with `SNIPE_WINDOWS_PUBLIC=1` in the server API environment.

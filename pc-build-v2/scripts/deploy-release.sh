@@ -10,6 +10,11 @@ case "$channel" in
     public_base='https://updates.crtools.xyz/downloads/v2'
     ;;
   legacy)
+    # The domain is not renewed: from 24.01.2027 the address may be a stranger's.
+    if [[ "${PUBLICATION_DATE:-$(date -u +%F)}" > '2027-01-23' ]]; then
+      printf 'The old domain is no longer ours: nothing is published there.\n' >&2
+      exit 1
+    fi
     remote_dir='/home/ubuntu/snipe-shared/data/updates/downloads/v2'
     public_base='https://updates.artcsworld.xyz/downloads/v2'
     ;;

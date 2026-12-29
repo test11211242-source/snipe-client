@@ -299,7 +299,6 @@ if [[ -f "$high_water" ]]; then
 fi
 
 if ((${#current_fields[@]} == 5)); then
-  [[ "$BOOTSTRAP" == false ]] || die 'Bootstrap is not allowed when a manifest exists.'
   comparison="$(compare_versions "$VERSION" "${current_fields[0]}")"
   ((comparison >= 0)) || die "Release $VERSION is older than current ${current_fields[0]}."
   if ((comparison == 0)); then
@@ -313,6 +312,9 @@ if ((${#current_fields[@]} == 5)); then
     printf 'ALREADY_CURRENT\n'
     exit 0
   fi
+  # Checked after the identity: a re-run of an interrupted first publication still says bootstrap,
+  # and by then its own manifest may be live.
+  [[ "$BOOTSTRAP" == false ]] || die 'Bootstrap is not allowed when another version is published.'
 else
   [[ "$BOOTSTRAP" == true ]] || die 'No current manifest exists; explicit bootstrap is required.'
   ((${#water_fields[@]} == 0)) || die 'Bootstrap cannot reset an existing high-water record.'

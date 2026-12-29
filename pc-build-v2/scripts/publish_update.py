@@ -22,9 +22,12 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_BASE = "https://updates.crtools.xyz/downloads/v2"
 TEST_BASE = "https://updates.crtools.xyz/downloads/v2-test"
-# Installed 0.1.x versions look for updates only here, so every release goes to both
-# addresses while the owner still has the old domain. It is not renewed.
+# Installed 0.1.x versions look for updates only here, so every release goes to both addresses
+# until the owner runs `old-domain off`. The setting is a reviewed file on main: neither a date
+# nor an address that does not answer ever changes it.
 OLD_DOMAIN_BASE = "https://updates.artcsworld.xyz/downloads/v2"
+OLD_DOMAIN_SETTING = "scripts/update-addresses.json"
+# The registration ends on 24.01.2027 and is not renewed: then the address may be a stranger's.
 OLD_DOMAIN_LAST_DAY = date(2027, 1, 23)
 TEST_CHECKS = ["build:test-channel"]
 PUBLIC_HEADERS = {"User-Agent": "CRToolsPublisher/1.0", "Cache-Control": "no-cache"}
@@ -94,8 +97,85 @@ def file_hash(path: Path) -> str:
     return digest.hexdigest()
 
 
-def old_domain_is_served(today: date) -> bool:
-    return today <= OLD_DOMAIN_LAST_DAY
+def old_domain_setting(root: Path) -> str:
+    value = json.loads((root / OLD_DOMAIN_SETTING).read_text("utf-8"))
+    if not isinstance(value, dict) or set(value) != {"oldDomain"} or value["oldDomain"] not in ("on", "off"):
+        raise PublishError(f'{OLD_DOMAIN_SETTING} must be exactly {{"oldDomain": "on"}} or "off".')
+    return value["oldDomain"]
+
+
+def old_domain_is_served(root: Path, today: date) -> bool:
+    if old_domain_setting(root) == "off":
+        return False
+    if today > OLD_DOMAIN_LAST_DAY:
+        raise PublishError("The old domain is no longer ours, but publication to it is still on. "
+                           "Run publish-update.cmd old-domain off, then release again.")
+    return True
+
+
+def fetch_old_domain_manifest() -> dict:
+    try:
+        manifest = fetch_public_manifest(OLD_DOMAIN_BASE)
+        reason = "it has no manifest"
+    except (PublishError, OSError, ValueError, AttributeError) as error:
+        manifest, reason = None, str(error)
+    if manifest is None:
+        raise PublishError(f"The old update address does not work ({reason}). Nothing was published. "
+                           "This does not mean the move is finished: restore the address and repeat. "
+                           "To stop publishing there, run publish-update.cmd old-domain off while it works.")
+    return manifest
+
+
+def switch_old_domain(args: argparse.Namespace, runner: Runner) -> None:
+    """Record on main whether releases also go to the old address."""
+    current = old_domain_setting(runner.root)
+    if args.version is None:
+        print(f"Publication to the old domain: {current}")
+        return
+    if args.version == current:
+        print(f"Publication to the old domain is already {current}. Nothing changed.")
+        return
+    ours = date.today() <= OLD_DOMAIN_LAST_DAY
+    if args.version == "on" and not ours:
+        raise PublishError("The old domain is no longer ours. Publication to it cannot be turned on.")
+    repository = Path(runner.git("rev-parse", "--show-toplevel"))
+    source_sha = assert_release_source(runner, repository)
+    if args.version == "off" and ours:
+        # Programs that only know the old address must be able to get the last version from it.
+        old, new = fetch_old_domain_manifest(), fetch_public_manifest(PUBLIC_BASE)
+        if new is None or (old["version"], old["artifact"]["sha512"]) != (
+                new["version"], new["artifact"]["sha512"]):
+            raise PublishError(f"The old address has {old['version']}, the new one has "
+                               f"{new['version'] if new else 'nothing'}. Publish one release to both first.")
+        print(f"Both addresses have {new['version']}.")
+    print(f"Publication to the old domain: {current} -> {args.version}, a commit on main.")
+    if args.plan:
+        return
+    if not args.yes and input("Type SWITCH: ").strip() != "SWITCH":
+        raise PublishError("Switch cancelled.")
+    workspace = Path(tempfile.mkdtemp(prefix="cr-tools-old-domain-")) / "source"
+    runner.step("record the old domain setting on main")
+    runner.git("worktree", "add", "--detach", str(workspace), source_sha, cwd=repository)
+    try:
+        setting = workspace / "pc-build-v2" / OLD_DOMAIN_SETTING
+        setting.write_text(json.dumps({"oldDomain": args.version}) + "\n", "utf-8", newline="\n")
+        runner.git("add", "--", str(setting), cwd=workspace)
+        runner.git("commit", "-m", f"release: turn {args.version} publication to the old domain", cwd=workspace)
+        runner.git("push", "origin", "HEAD:main", cwd=workspace)
+        runner.git("fetch", "origin", "main", cwd=repository)
+        runner.git("merge", "--ff-only", "origin/main", cwd=repository)
+    finally:
+        runner.git("worktree", "remove", "--force", str(workspace), cwd=repository)
+        workspace.parent.rmdir()
+    print(f"OLD DOMAIN {args.version.upper()}")
+
+
+def bases_to_verify(state: dict, root: Path) -> list[str]:
+    bases = state.get("bases", [PUBLIC_BASE])
+    if OLD_DOMAIN_BASE in bases and (old_domain_setting(root) == "off" or date.today() > OLD_DOMAIN_LAST_DAY):
+        print("The old address is not checked: it is switched off or no longer ours.")
+        return [base for base in bases if base != OLD_DOMAIN_BASE]
+    return bases
 
 
 def newest_published(manifests: list[dict | None]) -> str | None:
@@ -331,7 +411,7 @@ def complete_publication(runner: Runner, destination: Path, state: dict) -> None
         ) from error
     runner.step("verify exact local installer over public HTTPS")
     receipt = json.loads((destination / "local-build.json").read_text("utf-8"))
-    for base in state.get("bases", [PUBLIC_BASE]):
+    for base in bases_to_verify(state, runner.root):
         verify_public_artifact(receipt, base)
     runner.step("remove temporary draft transport")
     try:
@@ -344,6 +424,9 @@ def complete_publication(runner: Runner, destination: Path, state: dict) -> None
 
 
 def publish(args: argparse.Namespace, runner: Runner) -> None:
+    if args.mode == "old-domain":
+        switch_old_domain(args, runner)
+        return
     if sys.platform != "win32":
         raise PublishError("This publisher builds on Windows only.")
     for command in ["git.exe", "node.exe", "npm.cmd", "pwsh.exe"]:
@@ -386,9 +469,10 @@ def publish(args: argparse.Namespace, runner: Runner) -> None:
     repository = Path(runner.git("rev-parse", "--show-toplevel"))
     source_sha = assert_release_source(runner, repository)
     channel_test = args.mode == "channel-test"
-    old_domain = not channel_test and old_domain_is_served(date.today())
+    old_domain = not channel_test and old_domain_is_served(runner.root, date.today())
     bases = [TEST_BASE] if channel_test else [PUBLIC_BASE] + [OLD_DOMAIN_BASE] * old_domain
-    manifests = [fetch_public_manifest(base) for base in bases]
+    manifests = [fetch_old_domain_manifest() if base == OLD_DOMAIN_BASE else fetch_public_manifest(base)
+                 for base in bases]
     public = manifests[0]
     published = newest_published(manifests)
     if channel_test and not args.version:
@@ -491,7 +575,7 @@ def publish(args: argparse.Namespace, runner: Runner) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["test", "release", "resume", "channel-test"], nargs="?", default="release")
+    parser.add_argument("mode", choices=["test", "release", "resume", "channel-test", "old-domain"], nargs="?", default="release")
     parser.add_argument("version", nargs="?")
     parser.add_argument("--plan", "--dry-run", dest="plan", action="store_true")
     parser.add_argument("--yes", action="store_true")
@@ -499,10 +583,12 @@ def main() -> int:
     parser.add_argument("--skip-e2e", action="store_true",
                         help="skip only the desktop e2e suite; the receipt records it")
     args = parser.parse_args()
-    if args.skip_e2e and args.mode in ("resume", "channel-test"):
+    if args.skip_e2e and args.mode in ("resume", "channel-test", "old-domain"):
         parser.error("--skip-e2e applies only to test and release builds")
     if args.critical and args.mode != "release":
         parser.error("--critical requires release mode")
+    if args.mode == "old-domain" and args.version not in (None, "on", "off"):
+        parser.error("old-domain takes on or off; without it, it shows the current setting")
     if args.mode == "resume" and (not args.version or not args.version.isdigit()):
         parser.error("resume requires a numeric workflow run ID")
     handle, log_path = tempfile.mkstemp(prefix="cr-tools-local-publish-", suffix=".log")
