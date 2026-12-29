@@ -81,7 +81,8 @@ stage and local log path; successful logs are removed.
 The signing-only workflow must be merged to `main` once before the first local
 publication. This is the only way to publish V2. The Bash publisher and its hosted-build workflow
 `pc-build-v2-release.yml` were removed: they signed for the new address only and ignored
-`scripts/update-addresses.json`.
+`scripts/update-addresses.json`. The V1 publisher and its workflow were removed too: V1 gets no
+updates, only the notice from the server repository (`ops/nginx/switches/windows-v1-notice.conf`).
 
 ## Trust Model
 
