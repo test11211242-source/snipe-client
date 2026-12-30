@@ -128,7 +128,7 @@ describe('OcrApiClient', () => {
     const client = new OcrApiClient(
       fetchImplementation,
       { getAccessToken },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       log,
     )
     const result = await client.process({
@@ -144,6 +144,7 @@ describe('OcrApiClient', () => {
     const secondInit = fetchImplementation.mock.calls[1]?.[1]
     expect(new Headers(secondInit?.headers).get('authorization')).toBe('Bearer new-token')
     expect(new Headers(secondInit?.headers).get('x-client-platform')).toBe('pc')
+    expect(new Headers(secondInit?.headers).get('x-client-version')).toBe('0.1.36')
     const form = secondInit?.body
     expect(form).toBeInstanceOf(FormData)
     if (!(form instanceof FormData)) throw new Error('missing form')
@@ -171,7 +172,7 @@ describe('OcrApiClient', () => {
           .fn<typeof fetch>()
           .mockImplementation(() => Promise.resolve(new Response('error', { status }))),
         { getAccessToken: vi.fn().mockResolvedValue('token') },
-        createProductionServerConfig(),
+        createProductionServerConfig('0.1.36'),
         logger(),
       )
       const result = await client.process({
@@ -200,7 +201,7 @@ describe('OcrApiClient', () => {
       const client = new OcrApiClient(
         fetchImplementation,
         auth,
-        createProductionServerConfig(),
+        createProductionServerConfig('0.1.36'),
         logger(),
       )
       const result = await client.process({
@@ -230,7 +231,7 @@ describe('OcrApiClient', () => {
     const client = new OcrApiClient(
       fetchImplementation,
       { getAccessToken: vi.fn().mockResolvedValue('token') },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       logger(),
     )
     const timeoutResult = client.process({
@@ -273,7 +274,7 @@ describe('setup name diagnostics', () => {
     const client = new OcrApiClient(
       fetchImplementation,
       { getAccessToken: vi.fn().mockResolvedValue('setup-token') },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       log,
     )
     await expect(client.checkSetupName(png())).resolves.toEqual({
@@ -287,6 +288,7 @@ describe('setup name diagnostics', () => {
     const [url, init] = call
     expect(url).toBe('https://api.crtools.xyz/api/ocr/setup-name-check')
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer setup-token')
+    expect(new Headers(init?.headers).get('x-client-version')).toBe('0.1.36')
     expect(init?.body).toBeInstanceOf(FormData)
     const form = init?.body as FormData
     expect([...form.keys()]).toEqual(['image'])
@@ -309,7 +311,7 @@ describe('setup name diagnostics', () => {
       const client = new OcrApiClient(
         fetchImplementation,
         { getAccessToken },
-        createProductionServerConfig(),
+        createProductionServerConfig('0.1.36'),
         logger(),
       )
       await expect(client.checkSetupName(png())).resolves.toEqual({
@@ -332,7 +334,7 @@ describe('setup name diagnostics', () => {
     const client = new OcrApiClient(
       vi.fn<typeof fetch>().mockResolvedValue(response(body)),
       { getAccessToken: vi.fn().mockResolvedValue('token') },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       logger(),
     )
     await expect(client.checkSetupName(png())).resolves.toEqual({
@@ -350,7 +352,7 @@ describe('setup name diagnostics', () => {
     const client = new OcrApiClient(
       fetchImplementation,
       { getAccessToken: vi.fn(() => token) },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       logger(),
     )
     const pending = client.checkSetupName(png())
@@ -388,7 +390,7 @@ describe('setup name diagnostics', () => {
       const client = new OcrApiClient(
         fetchImplementation,
         { getAccessToken: vi.fn().mockResolvedValue('token') },
-        createProductionServerConfig(),
+        createProductionServerConfig('0.1.36'),
         logger(),
       )
       await expect(client.checkSetupName(png())).resolves.toEqual({
@@ -401,7 +403,7 @@ describe('setup name diagnostics', () => {
     const client = new OcrApiClient(
       vi.fn<typeof fetch>(),
       { getAccessToken: vi.fn().mockResolvedValue('token') },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       logger(),
     )
     const controller = new AbortController()
@@ -419,7 +421,7 @@ describe('setup name diagnostics', () => {
     const client = new OcrApiClient(
       fetchImplementation,
       { getAccessToken },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       logger(),
     )
     await expect(client.checkSetupName(Buffer.from('not a PNG'))).resolves.toEqual({
@@ -443,7 +445,7 @@ describe('setup name diagnostics', () => {
     const client = new OcrApiClient(
       fetchImplementation,
       { getAccessToken: vi.fn().mockResolvedValue('token') },
-      createProductionServerConfig(),
+      createProductionServerConfig('0.1.36'),
       logger(),
     )
     const controller = new AbortController()

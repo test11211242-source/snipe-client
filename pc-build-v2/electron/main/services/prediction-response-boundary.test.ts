@@ -68,7 +68,7 @@ const remoteSettings = { ...DEFAULT_PREDICTION_SETTINGS, autoCancelMinutes: 15 }
 
 function serving(body: unknown): ApiClient {
   return new ApiClient(
-    createProductionServerConfig(),
+    createProductionServerConfig('0.1.36'),
     vi.fn<typeof fetch>(() =>
       Promise.resolve(new Response(JSON.stringify(body), { status: 200 })),
     ),

@@ -185,6 +185,7 @@ export class ApiClient {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'X-Client-Platform': 'windows',
+      'X-Client-Version': this.config.clientVersion,
     }
     if (request.body !== undefined && !(request.body instanceof FormData)) {
       headers['Content-Type'] = 'application/json'

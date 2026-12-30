@@ -7,11 +7,15 @@ export const PRODUCTION_WS_URL = WS_URL
 export interface ServerConfig {
   readonly apiUrl: typeof PRODUCTION_API_URL
   readonly webSocketUrl: typeof PRODUCTION_WS_URL
+  /** Sent with every request: the server may refuse to sign in versions that are too old. */
+  readonly clientVersion: string
 }
 
 const TRUSTED_HOSTS = new Set<string>([API_HOST])
 
-export function parseProductionServerUrl(input: string): ServerConfig {
+export function parseProductionServerUrl(
+  input: string,
+): Omit<ServerConfig, 'clientVersion'> {
   let url: URL
   try {
     url = new URL(input)
@@ -42,6 +46,9 @@ export function parseProductionServerUrl(input: string): ServerConfig {
   })
 }
 
-export function createProductionServerConfig(): ServerConfig {
-  return parseProductionServerUrl(PRODUCTION_API_URL)
+export function createProductionServerConfig(clientVersion: string): ServerConfig {
+  return Object.freeze({
+    ...parseProductionServerUrl(PRODUCTION_API_URL),
+    clientVersion,
+  })
 }

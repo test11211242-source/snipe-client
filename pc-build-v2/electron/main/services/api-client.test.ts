@@ -27,7 +27,11 @@ describe('ApiClient', () => {
         .mockResolvedValue(
           new Response(JSON.stringify({ code, detail: 'safe detail' }), { status }),
         )
-      const client = new ApiClient(createProductionServerConfig(), fetchMock, logger)
+      const client = new ApiClient(
+        createProductionServerConfig('0.1.36'),
+        fetchMock,
+        logger,
+      )
       await expect(
         client.request({ method: 'POST', path: '/api/streamer/accounts', schema }),
       ).resolves.toMatchObject({ ok: false, error: { code, message: 'safe detail' } })
@@ -40,7 +44,11 @@ describe('ApiClient', () => {
         headers: { 'content-type': 'application/json' },
       }),
     )
-    const client = new ApiClient(createProductionServerConfig(), fetchMock, logger)
+    const client = new ApiClient(
+      createProductionServerConfig('0.1.36'),
+      fetchMock,
+      logger,
+    )
     const result = await client.request({
       method: 'GET',
       path: '/api/auth/me',
@@ -56,6 +64,7 @@ describe('ApiClient', () => {
     )
     expect(JSON.stringify(debug.mock.calls)).not.toContain('top-secret-token')
     expect(new Headers(call?.[1]?.headers).get('X-Client-Platform')).toBe('windows')
+    expect(new Headers(call?.[1]?.headers).get('X-Client-Version')).toBe('0.1.36')
   })
 
   it('normalizes 401 and rejects oversized and malformed responses', async () => {
@@ -70,7 +79,12 @@ describe('ApiClient', () => {
         ? Promise.reject(new Error('No response fixture'))
         : Promise.resolve(response)
     })
-    const client = new ApiClient(createProductionServerConfig(), fetchMock, logger, 100)
+    const client = new ApiClient(
+      createProductionServerConfig('0.1.36'),
+      fetchMock,
+      logger,
+      100,
+    )
 
     await expect(
       client.request({ method: 'GET', path: '/api/auth/me', schema }),
@@ -89,7 +103,11 @@ describe('ApiClient', () => {
       const fetchMock = vi
         .fn<typeof fetch>()
         .mockResolvedValue(new Response('Internal Server Error', { status }))
-      const client = new ApiClient(createProductionServerConfig(), fetchMock, logger)
+      const client = new ApiClient(
+        createProductionServerConfig('0.1.36'),
+        fetchMock,
+        logger,
+      )
       await expect(
         client.request({
           method: 'POST',
@@ -108,7 +126,7 @@ describe('ApiClient', () => {
         ...(declared ? { headers: { 'content-length': '9999' } } : {}),
       })
       const client = new ApiClient(
-        createProductionServerConfig(),
+        createProductionServerConfig('0.1.36'),
         vi.fn<typeof fetch>().mockResolvedValue(response),
         logger,
         100,
@@ -136,7 +154,11 @@ describe('ApiClient', () => {
           )
         }),
     )
-    const client = new ApiClient(createProductionServerConfig(), fetchMock, logger)
+    const client = new ApiClient(
+      createProductionServerConfig('0.1.36'),
+      fetchMock,
+      logger,
+    )
     const request = client.request({
       method: 'GET',
       path: '/api/auth/me',
@@ -160,7 +182,11 @@ describe('ApiClient', () => {
           )
         }),
     )
-    const client = new ApiClient(createProductionServerConfig(), fetchMock, logger)
+    const client = new ApiClient(
+      createProductionServerConfig('0.1.36'),
+      fetchMock,
+      logger,
+    )
     const owner = new AbortController()
     const request = client.request({
       method: 'GET',
@@ -190,7 +216,7 @@ describe('ApiClient', () => {
         .mockResolvedValue('new'),
     }
     const client = new AuthenticatedApiClient(
-      new ApiClient(createProductionServerConfig(), fetchMock, logger),
+      new ApiClient(createProductionServerConfig('0.1.36'), fetchMock, logger),
       auth,
     )
     await expect(
@@ -220,7 +246,7 @@ describe('ApiClient', () => {
     })
     const auth = { getAccessToken: vi.fn().mockResolvedValue('owner-token') }
     const client = new AuthenticatedApiClient(
-      new ApiClient(createProductionServerConfig(), fetchMock, logger),
+      new ApiClient(createProductionServerConfig('0.1.36'), fetchMock, logger),
       auth,
     )
 
@@ -246,7 +272,11 @@ describe('ApiClient', () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(JSON.stringify({ detail: message }), { status }))
-    const client = new ApiClient(createProductionServerConfig(), fetchMock, logger)
+    const client = new ApiClient(
+      createProductionServerConfig('0.1.36'),
+      fetchMock,
+      logger,
+    )
     await expect(
       client.request({ method: 'POST', path: '/api/auth/login', schema }),
     ).resolves.toMatchObject({ ok: false, error: { code, message, status } })
@@ -259,7 +289,7 @@ describe('review regression API error semantics', () => {
     async (path) => {
       const message = 'Слишком много попыток. Попробуйте позже.'
       const client = new ApiClient(
-        createProductionServerConfig(),
+        createProductionServerConfig('0.1.36'),
         vi.fn<typeof fetch>().mockResolvedValue(
           new Response(JSON.stringify({ detail: message }), {
             status: 429,
@@ -283,7 +313,7 @@ describe('review regression title receipt endpoint ownership', () => {
     '#14 does not interpret a title saved receipt on another endpoint: %s',
     async (path) => {
       const client = new ApiClient(
-        createProductionServerConfig(),
+        createProductionServerConfig('0.1.36'),
         vi.fn<typeof fetch>().mockResolvedValue(
           new Response(
             JSON.stringify({
@@ -314,7 +344,7 @@ describe('review regression R1-C4 manual battle «nothing to skip»', () => {
       .mockResolvedValue(new Response(body, { status }))
     return {
       fetchMock,
-      client: new ApiClient(createProductionServerConfig(), fetchMock, logger),
+      client: new ApiClient(createProductionServerConfig('0.1.36'), fetchMock, logger),
     }
   }
 
@@ -440,7 +470,12 @@ describe('review regression R1-C4 manual battle «nothing to skip»', () => {
       const fetchMock = vi
         .fn<typeof fetch>()
         .mockResolvedValue(new Response(body, { status: 503, headers }))
-      const client = new ApiClient(createProductionServerConfig(), fetchMock, logger, 100)
+      const client = new ApiClient(
+        createProductionServerConfig('0.1.36'),
+        fetchMock,
+        logger,
+        100,
+      )
       await expect(
         client.request({ method: 'POST', path: BATTLE, schema }),
       ).resolves.toMatchObject({

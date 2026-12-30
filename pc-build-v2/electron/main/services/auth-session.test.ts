@@ -50,12 +50,6 @@ function requestBody(
   return JSON.parse(body) as Record<string, unknown>
 }
 
-function firstPath(fetchMock: ReturnType<typeof vi.fn<typeof fetch>>): string {
-  const call = fetchMock.mock.calls[0]
-  if (call === undefined) throw new Error('Expected an API request')
-  return requestPath(call[0])
-}
-
 function store(initial: string | null): RefreshTokenStore & {
   value: string | null
   invalidated: boolean
@@ -98,12 +92,24 @@ function session(
   revoker?: AuthSessionRevoker,
   collectDevice: () => Promise<DeviceRawData> = () => Promise.resolve(device),
 ): { auth: AuthSession; secrets: ReturnType<typeof store> } {
-  const api = new ApiClient(createProductionServerConfig(), fetchImplementation, logger)
+  const api = new ApiClient(
+    createProductionServerConfig('0.1.36'),
+    fetchImplementation,
+    logger,
+  )
   const identity = new DeviceIdentityService({ collect: collectDevice })
   return {
     auth: new AuthSession(api, secrets, identity, revoker, bootstrapTimeoutMs),
     secrets,
   }
+}
+
+/** The server may refuse sign-in, registration and refresh by this header. */
+function sentVersions(fetchMock: { mock: { calls: Parameters<typeof fetch>[] } }) {
+  return fetchMock.mock.calls.map(([url, init]) => [
+    requestPath(url),
+    new Headers(init?.headers).get('X-Client-Version'),
+  ])
 }
 
 describe('AuthSession', () => {
@@ -135,9 +141,9 @@ describe('AuthSession', () => {
     expect(auth.getView().user).not.toHaveProperty('ignored')
     expect(auth.getView()).not.toHaveProperty('accessToken')
     expect(secrets.value).toBe('refresh-2')
-    expect(fetchMock.mock.calls.map(([url]) => requestPath(url))).toEqual([
-      '/api/auth/refresh',
-      '/api/auth/me',
+    expect(sentVersions(fetchMock)).toEqual([
+      ['/api/auth/refresh', '0.1.36'],
+      ['/api/auth/me', '0.1.36'],
     ])
   })
 
@@ -478,6 +484,7 @@ describe('AuthSession', () => {
       ).state,
     ).toBe('AUTHENTICATED')
     expect(secrets.value).toBe('r')
+    expect(sentVersions(fetchMock)[0]).toEqual(['/api/auth/register', '0.1.36'])
     expect(requestBody(fetchMock.mock.calls[0])['hwid']).toMatch(/^[a-f0-9]{64}$/)
     expect(requestBody(fetchMock.mock.calls[0])).toMatchObject({
       email: 'operator@example.com',
@@ -514,7 +521,7 @@ describe('AuthSession', () => {
       error: null,
     })
     expect(fetchMock).toHaveBeenCalledOnce()
-    expect(firstPath(fetchMock)).toBe('/api/auth/login')
+    expect(sentVersions(fetchMock)).toEqual([['/api/auth/login', '0.1.36']])
     expect(requestBody(fetchMock.mock.calls[0])['hwid']).toMatch(/^[a-f0-9]{64}$/)
     expect(requestBody(fetchMock.mock.calls[0])).toMatchObject({
       email: 'operator@example.com',
@@ -604,7 +611,7 @@ describe('AuthSession', () => {
         await expect(auth.getAccessToken(true)).resolves.toBeNull()
       if (operation === 'request') {
         const client = new AuthenticatedApiClient(
-          new ApiClient(createProductionServerConfig(), fetchMock, logger),
+          new ApiClient(createProductionServerConfig('0.1.36'), fetchMock, logger),
           auth,
         )
         await expect(

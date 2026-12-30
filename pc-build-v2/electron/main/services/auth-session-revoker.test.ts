@@ -16,7 +16,10 @@ describe('ApiAuthSessionRevoker', () => {
     const debug = vi.fn()
     const warn = vi.fn()
     const revoker = new ApiAuthSessionRevoker(
-      new ApiClient(createProductionServerConfig(), fetchImplementation, { debug, warn }),
+      new ApiClient(createProductionServerConfig('0.1.36'), fetchImplementation, {
+        debug,
+        warn,
+      }),
     )
 
     await expect(revoker.revoke(token)).resolves.toBeUndefined()
@@ -32,7 +35,7 @@ describe('ApiAuthSessionRevoker', () => {
   it('rejects oversized tokens before issuing a request', async () => {
     const fetchImplementation = vi.fn<typeof fetch>()
     const revoker = new ApiAuthSessionRevoker(
-      new ApiClient(createProductionServerConfig(), fetchImplementation, {
+      new ApiClient(createProductionServerConfig('0.1.36'), fetchImplementation, {
         debug: vi.fn(),
         warn: vi.fn(),
       }),

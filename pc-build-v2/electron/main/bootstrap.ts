@@ -90,7 +90,7 @@ const windows = new WindowCoordinator(
     join(app.getPath('userData'), 'main-window-bounds.v1.json'),
   ),
 )
-const server = createProductionServerConfig()
+const server = createProductionServerConfig(app.getVersion())
 const api = new ApiClient(server, globalThis.fetch, logger)
 const identityProvider = import.meta.env.PROD
   ? new WindowsDeviceIdentityProvider()
